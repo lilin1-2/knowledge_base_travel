@@ -1,0 +1,69 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ===== 虚拟环境 =====
+.venv/
+venv/
+env/
+
+# ===== uv / pip 缓存 =====
+# uv.lock 要提交（锁定版本），别忽略！
+# pyproject.toml 要提交
+
+# ===== 密钥与配置（重要！）=====
+.env
+.env.local
+*.key
+*.pem
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== 测试与类型检查缓存 =====
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== 日志与临时文件 =====
+*.log
+logs/
+tmp/
+temp/
+
+# ===== 数据与产物 =====
+# 知识库原始文档、解析结果、向量缓存等，体积大且可重建
+data/
+output/
+outputs/
+uploads/
+volumes/
+*.db
+*.sqlite3
+
+# ===== 模型文件（体积巨大，绝对不要进 Git）=====
+models/
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.pth
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== torch 编译缓存 =====
+torchinductor_*/

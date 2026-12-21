@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>sse1测试</title>
+    </head>
+    <body>
+        <h5 id="h">sse1页面</h5>
+        <pre id = "r"></pre>
+        <button onclick="query()">点击请求后端服务</button>
+        <script>
+            function query(){
+                resultDom = document.getElementById("r")
+                eventSource = new EventSource("http://localhost:8002/simple_stream")
+                eventSource.onmessage = function(event){
+                    if (event.data === "[END]"){
+                        resultDom.innerHTML += "长连接关闭 <br />"
+                        eventSource.close()
+                        return
+                    }
+                    resultDom.innerHTML += event.data + "<br />"
+                }
+
+
+            }
+        </script>
+    </body>
+</html>
+
+

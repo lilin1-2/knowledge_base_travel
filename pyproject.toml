@@ -1,0 +1,29 @@
+[project]
+name = "knowledge-base"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "colorlog>=6.12.0",
+    "dashscope>=2.1.2",
+    "datasets>=5.2.0",
+    "fastapi>=0.165.0",
+    "flagembedding>=1.4.2",
+    "grandalf>=0.8",
+    "langchain>=1.5.2",
+    "langchain-openai>=1.8.5",
+    "langchain-text-splitters>=1.2.0",
+    "langgraph>=1.2.24",
+    "mcp>=1.19.0,<2",
+    "minio>=7.2.20",
+    "modelscope>=1.40.3",
+    "numpy>=2.4.6",
+    "openai-agents>=0.26.0",
+    "pymilvus[model]>=3.0.3",
+    "pymongo>=4.20.2",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "sentence-transformers>=6.3.0",
+    "sympy>=1.14.0",
+    "torch>=2.15.0",
+    "uvicorn>=0.54.0",
+]
