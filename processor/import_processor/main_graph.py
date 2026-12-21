@@ -21,8 +21,8 @@ class KBImportWorkflow:
     def run(self, state: ImportGraphState, stream: bool = False):
         print("KBImportWorkflow is running...")
         if stream:
-            # values 模式：每执行完一个节点，吐出一次完整 state
-            return self.graph.stream(state, stream_mode="values")
+            # updates 模式：每执行完一个节点，吐出 {节点名: 该节点更新}，供导入服务记录节点进度
+            return self.graph.stream(state, stream_mode="updates")
         else:
             # invoke：跑到底，只返回最终 state
             return self.graph.invoke(state)
@@ -107,4 +107,3 @@ if __name__ == "__main__":
         print(f"===== 第 {i} 个 event =====")
         for k, v in event.items():
             print(f"  {k:22} = {str(v)[:70]}")
-

@@ -157,6 +157,19 @@
       margin-top:6px;
     }
     .msg.user .meta{color:rgba(255,255,255,.85)}
+    .answer-sources{margin-top:8px}
+    .sources{
+      margin-top:8px;
+      padding-top:8px;
+      border-top:1px dashed var(--border);
+      font-size:12px;
+      color:#4a5a6a;
+      white-space:normal;
+    }
+    .sources-title{font-weight:600;color:var(--text);margin-bottom:4px}
+    .sources-item{margin:3px 0;line-height:1.5;overflow-wrap:anywhere}
+    .sources-snippet{color:var(--muted);font-size:11px;margin-top:2px}
+    .sources-score{color:var(--muted);margin-left:6px;font-size:11px}
     details.progress{
       margin-top:8px;
       border:1px dashed rgba(122,134,154,.45);
@@ -266,8 +279,8 @@
       <div class="brand">
         <div class="logo"></div>
         <div class="title">
-          <strong>掌柜智库知识库</strong>
-          <span id="subTitle">在线 · 可查询知识库与联网信息</span>
+          <strong>旅游知识库客服</strong>
+          <span id="subTitle">在线 · 基于旅游知识库资料回答</span>
         </div>
       </div>
       <div class="top-actions">
@@ -284,8 +297,8 @@
       <div class="msg bot">
         <div class="avatar bot">掌柜智库</div>
         <div>
-          <div class="bubble">你好，我是掌柜智库知识库客服。你可以直接提问，我会在“阶段进度”里展示处理过程。</div>
-          <div class="meta">提示：可以问“如何使用万用表测量电压？”</div>
+          <div class="bubble">你好，我是旅游知识库客服。你可以直接提问，我会在“阶段进度”里展示处理过程。</div>
+          <div class="meta">提示：可以问“三亚有哪些必去景点？”“从北京到三亚怎么去？”“住哪个区域比较方便？”</div>
         </div>
       </div>
     </div>
@@ -338,6 +351,82 @@
         .replaceAll('>','&gt;')
         .replaceAll('"','&quot;')
         .replaceAll("'","&#039;");
+    }
+
+    function normalizeList(value){
+      if(Array.isArray(value)) return value;
+      if(typeof value === 'string' && value.trim()){
+        try{
+          const parsed = JSON.parse(value);
+          if(Array.isArray(parsed)) return parsed;
+        }catch(_){}
+        return [value];
+      }
+      return [];
+    }
+
+    function renderSources(containerEl, sources, knowledgeItems){
+      if(!containerEl) return;
+      containerEl.textContent = '';
+      const list = Array.isArray(sources) ? sources : [];
+      if(list.length === 0) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'sources';
+
+      const title = document.createElement('div');
+      title.className = 'sources-title';
+      title.textContent = '来源';
+      wrap.appendChild(title);
+
+      list.forEach((source, idx) => {
+        if(!source || typeof source !== 'object') return;
+        const item = document.createElement('div');
+        item.className = 'sources-item';
+
+        const fileTitle = source.file_title || '未知文档';
+        const chapterTitle = source.title || source.chunk_id || '未命名章节';
+        item.appendChild(document.createTextNode(`[${idx + 1}] ${fileTitle} · ${chapterTitle}`));
+
+        for(const key of ['content', 'text', 'chunk_content']){
+          const raw = String(source[key] || '').replace(/\s+/g, ' ').trim();
+          if(raw){
+            const snippet = document.createElement('div');
+            snippet.className = 'sources-snippet';
+            snippet.textContent = raw.length > 80 ? raw.slice(0, 80) + '…' : raw;
+            item.appendChild(snippet);
+            break;
+          }
+        }
+
+        if(typeof source.score === 'number' && Number.isFinite(source.score)){
+          const score = document.createElement('span');
+          score.className = 'sources-score';
+          score.textContent = `相关度 ${source.score.toFixed(2)}`;
+          item.appendChild(score);
+        }
+        wrap.appendChild(item);
+      });
+
+      if(wrap.querySelectorAll('.sources-item').length === 0) return;
+      containerEl.appendChild(wrap);
+    }
+
+    function renderKnowledgeMeta(botMsgEl, knowledgeItems){
+      const meta = botMsgEl.querySelector('.meta');
+      if(!meta) return;
+      const timeSpan = meta.querySelector('.meta-time');
+      const timeText = timeSpan ? timeSpan.textContent : '';
+      const items = normalizeList(knowledgeItems).map(x => String(x || '').trim()).filter(Boolean);
+      meta.textContent = '';
+      if(timeText) meta.appendChild(document.createTextNode(timeText));
+      if(items.length > 0){
+        if(timeText) meta.appendChild(document.createTextNode(' · '));
+        const tag = document.createElement('span');
+        tag.className = 'knowledge-meta';
+        tag.textContent = `命中知识项：${items.join('、')}`;
+        meta.appendChild(tag);
+      }
     }
 
     function isImageUrl(url){
@@ -549,14 +638,14 @@
       scrollToBottom();
     }
 
-    function addBotMsgWithTime(text, ts, imageUrls){
+    function addBotMsgWithTime(text, ts, imageUrls, sources, knowledgeItems){
       const id = 'bot-his-' + Math.random().toString(36).slice(2);
       const html = `
         <div class="msg bot" id="${id}">
           <div class="avatar bot">掌柜智库</div>
           <div>
             <div class="bubble"><div class="answer"></div></div>
-            <div class="meta">${formatTime(ts)}</div>
+            <div class="meta"><span class="meta-time">${formatTime(ts)}</span></div>
           </div>
         </div>
       `;
@@ -565,6 +654,12 @@
       if(el){
         const answerEl = el.querySelector('.answer');
         renderAnswerWithImages(answerEl, text || '', imageUrls || []);
+        const bubbleEl = el.querySelector('.bubble');
+        const sourcesWrap = document.createElement('div');
+        sourcesWrap.className = 'answer-sources';
+        bubbleEl.appendChild(sourcesWrap);
+        renderSources(sourcesWrap, sources || [], knowledgeItems || []);
+        renderKnowledgeMeta(el, knowledgeItems || []);
       }
       scrollToBottom();
     }
@@ -582,7 +677,7 @@
                 <ul></ul>
               </details>
             </div>
-            <div class="meta">${nowTime()}</div>
+            <div class="meta"><span class="meta-time">${nowTime()}</span></div>
           </div>
         </div>
       `;
@@ -624,7 +719,7 @@
       }
     }
 
-    function finalizeBotAnswer(botMsgEl, answer, error, imageUrls){
+    function finalizeBotAnswer(botMsgEl, answer, error, imageUrls, sources, knowledgeItems){
       const bubble = botMsgEl.querySelector('.bubble');
       const progress = botMsgEl.querySelector('details.progress');
       const err = (error || '').trim();
@@ -641,6 +736,7 @@
         errEl.textContent = `抱歉，本次处理失败：\n${err}`;
         bubble.appendChild(errEl);
         if(progressEl) bubble.appendChild(progressEl);
+        renderKnowledgeMeta(botMsgEl, knowledgeItems || []);
         return;
       }
 
@@ -655,6 +751,24 @@
       bubble.appendChild(answerEl);
       renderAnswerWithImages(answerEl, answer || '', imageUrls || []);
       if(progressEl) bubble.appendChild(progressEl);
+      const sourcesWrap = document.createElement('div');
+      sourcesWrap.className = 'answer-sources';
+      bubble.appendChild(sourcesWrap);
+      renderSources(sourcesWrap, sources || [], knowledgeItems || []);
+      renderKnowledgeMeta(botMsgEl, knowledgeItems || []);
+    }
+
+    function renderStreamFinal(botMsgEl, answerEl, finalText, imageUrls, sources, knowledgeItems){
+      renderAnswerWithImages(answerEl, finalText || '', imageUrls || []);
+      const bubbleEl = botMsgEl.querySelector('.bubble');
+      let sourcesWrap = bubbleEl.querySelector('.answer-sources');
+      if(!sourcesWrap){
+        sourcesWrap = document.createElement('div');
+        sourcesWrap.className = 'answer-sources';
+        bubbleEl.appendChild(sourcesWrap);
+      }
+      renderSources(sourcesWrap, sources || [], knowledgeItems || []);
+      renderKnowledgeMeta(botMsgEl, knowledgeItems || []);
     }
 
     async function apiHealth(){
@@ -681,7 +795,13 @@
           if(item.role === 'user'){
             addUserMsgWithTime(item.text || '', item.ts);
           }else{
-            addBotMsgWithTime(item.text || '', item.ts, item.image_urls || []);
+            addBotMsgWithTime(
+              item.text || '',
+              item.ts,
+              item.image_urls || [],
+              item.sources || [],
+              item.knowledge_items || item.item_names || []
+            );
           }
         }
         scrollToBottom();
@@ -700,7 +820,13 @@
         })
       });
       if(!res.ok){
-        const msg = await res.text();
+        const raw = await res.text();
+        let msg = raw;
+        try{
+          const parsed = JSON.parse(raw);
+          if(typeof parsed.detail === 'string') msg = parsed.detail;
+          else if(typeof parsed.message === 'string') msg = parsed.message;
+        }catch(_){}
         throw new Error(msg || '请求失败');
       }
       return await res.json();
@@ -753,7 +879,14 @@
           // 非流式：直接拿到结果
           // data: { session_id, answer, done_list, error, message }
           renderProgress(botMsgEl, data.done_list || [], [], 'completed');
-          finalizeBotAnswer(botMsgEl, data.answer, data.error, data.image_urls || []);
+          finalizeBotAnswer(
+            botMsgEl,
+            data.answer,
+            data.error,
+            data.image_urls || [],
+            data.sources || [],
+            data.knowledge_items || []
+          );
           sendBtn.disabled = false;
           return;
         }
@@ -811,7 +944,14 @@
             const d = JSON.parse(e.data || '{}');
             // 流式 delta 可能不包含“【图片】/图片列表”，最终包的 d.answer 才是完整答案；优先使用 d.answer
             const finalText = (d && typeof d.answer === 'string' && d.answer.trim().length > 0) ? d.answer : (rawAnswerText || answerEl.textContent || '');
-            renderAnswerWithImages(answerEl, finalText, d.image_urls || []);
+            renderStreamFinal(
+              botMsgEl,
+              answerEl,
+              finalText,
+              d.image_urls || [],
+              d.sources || [],
+              d.knowledge_items || []
+            );
           }catch(_){
 
           }
@@ -829,7 +969,14 @@
           try{
             const d = JSON.parse(e.data || '{}');
             const finalText = (d && typeof d.answer === 'string' && d.answer.trim().length > 0) ? d.answer : (rawAnswerText || answerEl.textContent || '');
-            renderAnswerWithImages(answerEl, finalText, d.image_urls || []);
+            renderStreamFinal(
+              botMsgEl,
+              answerEl,
+              finalText,
+              d.image_urls || [],
+              d.sources || [],
+              d.knowledge_items || []
+            );
           }catch(_){}
           es.close();
           sendBtn.disabled = false;
@@ -876,13 +1023,17 @@
       try {
         const res = await fetch(`${API_BASE}/history/${sessionId}`, { method: 'DELETE' });
         if(!res.ok) {
-           console.error("Failed to clear history backend, status:", res.status);
-           alert('服务端清空失败，仅清空本地显示');
+           throw new Error(`HTTP ${res.status}`);
         }
       } catch(e) {
         console.error("Failed to clear history backend", e);
-        alert('服务端清空失败，仅清空本地显示');
+        alert('服务端清空失败，请稍后重试');
+        return;
       }
+
+      // 清空成功后切换到新会话，避免旧会话历史影响后续回答
+      sessionId = 'sess-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('kb_session_id', sessionId);
 
       // 清空除首条欢迎消息外的内容
       const nodes = Array.from(chatEl.querySelectorAll('.msg'));
@@ -899,5 +1050,3 @@
   </script>
 </body>
 </html>
-
-

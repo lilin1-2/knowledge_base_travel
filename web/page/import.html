@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>文件导入服务</title>
+    <title>旅游知识库文件导入</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -141,12 +141,27 @@
             margin: 2px 0;
             line-height: 1.4;
         }
+        .error-text {
+            display: none;
+            margin-top: 6px;
+            color: #e74c3c;
+            font-size: 12px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        .upload-hint {
+            color: #7f8c8d;
+            font-size: 13px;
+            text-align: center;
+            margin: -10px 0 20px;
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>📄 知识库文件导入</h1>
+    <h1>📄 旅游知识库文件导入</h1>
+    <p class="upload-hint">支持 PDF / Markdown，按“知识项-文档名”命名（如：景点-三亚必去景点.md）</p>
     
     <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
         <div class="upload-icon">☁️</div>
@@ -188,7 +203,111 @@
     });
 
     function handleFiles(files) {
-        Array.from(files).forEach(uploadFile);
+        Array.from(files).forEach((file) => {
+            const error = validateFile(file);
+            if (error) {
+                showRejectedFile(file, error);
+                return;
+            }
+            uploadFile(file);
+        });
+        fileInput.value = '';
+    }
+
+    const ALLOWED_EXTENSIONS = ['.pdf', '.md'];
+
+    function escapeHtml(text) {
+        return String(text)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function validateFile(file) {
+        const name = String(file.name || '');
+        const dot = name.lastIndexOf('.');
+        const ext = dot > 0 ? name.slice(dot).toLowerCase() : '';
+        if (!ALLOWED_EXTENSIONS.includes(ext)) {
+            return '仅支持 PDF/Markdown（.pdf/.md）';
+        }
+        if (file.size === 0) {
+            return '文件为空';
+        }
+        return '';
+    }
+
+    function createFileItem(file) {
+        const id = 'file-' + Math.random().toString(36).substr(2, 9);
+        const html = `
+            <div class="file-item" id="${id}">
+                <div class="file-info">
+                    <span class="file-name">${escapeHtml(file.name)}</span>
+                    <span class="file-size">${(file.size / 1024).toFixed(2)} KB</span>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar"></div>
+                    </div>
+                    <div class="error-text"></div>
+                    <details class="log-details">
+                        <summary>日志（点击展开）</summary>
+                        <ul class="log-list"></ul>
+                    </details>
+                </div>
+                <div class="status-badge status-uploading">上传中...</div>
+            </div>
+        `;
+        fileList.insertAdjacentHTML('afterbegin', html);
+        const itemEl = document.getElementById(id);
+        return {
+            itemEl,
+            statusBadge: itemEl.querySelector('.status-badge'),
+            progressBar: itemEl.querySelector('.progress-bar'),
+            progressContainer: itemEl.querySelector('.progress-bar-container'),
+        };
+    }
+
+    function showError(itemEl, message) {
+        const errorEl = itemEl.querySelector('.error-text');
+        if (!errorEl) return;
+        errorEl.textContent = message || '导入失败';
+        errorEl.style.display = 'block';
+    }
+
+    function markFailed(itemEl, message) {
+        const statusBadge = itemEl.querySelector('.status-badge');
+        const progressBar = itemEl.querySelector('.progress-bar');
+        statusBadge.textContent = '失败';
+        statusBadge.className = 'status-badge status-error';
+        progressBar.style.width = '100%';
+        progressBar.style.backgroundColor = '#e74c3c';
+        showError(itemEl, message);
+    }
+
+    function showRejectedFile(file, message) {
+        const { itemEl, progressContainer } = createFileItem(file);
+        progressContainer.style.display = 'block';
+        markFailed(itemEl, message);
+        const logListEl = itemEl.querySelector('.log-list');
+        const li = document.createElement('li');
+        li.textContent = message;
+        logListEl.appendChild(li);
+    }
+
+    async function readErrorMessage(response) {
+        let raw = '';
+        try {
+            raw = await response.text();
+        } catch (_) {}
+        try {
+            const data = JSON.parse(raw);
+            if (typeof data.detail === 'string') return data.detail;
+            if (Array.isArray(data.detail)) {
+                return data.detail.map(x => (x && (x.msg || x.message)) || JSON.stringify(x)).join('；');
+            }
+            if (typeof data.message === 'string' && data.message) return data.message;
+        } catch (_) {}
+        return raw.trim() || '上传失败';
     }
 
     function updateProgressBar(bar, percentage) {
@@ -202,31 +321,7 @@
 
     async function uploadFile(file) {
         // 创建文件项UI
-        const id = 'file-' + Math.random().toString(36).substr(2, 9);
-        const html = `
-            <div class="file-item" id="${id}">
-                <div class="file-info">
-                    <span class="file-name">${file.name}</span>
-                    <span class="file-size">${(file.size / 1024).toFixed(2)} KB</span>
-                    <div class="progress-bar-container">
-                        <div class="progress-bar"></div>
-                    </div>
-                    <details class="log-details">
-                        <summary>日志（点击展开）</summary>
-                        <ul class="log-list"></ul>
-                    </details>
-                </div>
-                <div class="status-badge status-uploading">上传中...</div>
-            </div>
-        `;
-        fileList.insertAdjacentHTML('afterbegin', html);
-        const itemEl = document.getElementById(id);
-        const statusBadge = itemEl.querySelector('.status-badge');
-        const progressBar = itemEl.querySelector('.progress-bar');
-        const progressContainer = itemEl.querySelector('.progress-bar-container');
-        const logDetails = itemEl.querySelector('.log-details');
-        const logSummary = itemEl.querySelector('.log-details summary');
-        const logListEl = itemEl.querySelector('.log-list');
+        const { itemEl, statusBadge, progressBar, progressContainer } = createFileItem(file);
 
         // 构建FormData
         const formData = new FormData();
@@ -243,10 +338,19 @@
                 body: formData
             });
 
-            if (!response.ok) throw new Error('Upload failed');
+            if (!response.ok) {
+                throw new Error(await readErrorMessage(response));
+            }
             
             const result = await response.json();
-            const taskId = result.task_ids[0]; // 假设一次传一个或取第一个
+            const failedFiles = Array.isArray(result.failed_files) ? result.failed_files : [];
+            const taskIds = Array.isArray(result.task_ids) ? result.task_ids : [];
+            const taskId = taskIds[0]; // 一次传一个或取第一个
+
+            if (failedFiles.length > 0 || !taskId) {
+                const reason = (failedFiles[0] && failedFiles[0].error) || result.message || '未创建导入任务';
+                throw new Error(reason);
+            }
 
             // 上传完成，进入处理中，进度固定为30%
             updateProgressBar(progressBar, 30);
@@ -258,8 +362,7 @@
 
         } catch (error) {
             console.error(error);
-            statusBadge.textContent = '失败';
-            statusBadge.className = 'status-badge status-error';
+            markFailed(itemEl, error && error.message ? error.message : String(error));
         }
     }
 
@@ -319,6 +422,7 @@
         const interval = setInterval(async () =>{
             try {
                 const res = await fetch(`${API_BASE}/status/${taskId}`);
+                if (!res.ok) throw new Error(`状态查询失败（HTTP ${res.status}）`);
                 const data = await res.json();
 
                 // 渲染日志（done/running）
@@ -329,13 +433,17 @@
                     statusBadge.className = 'status-badge status-completed';
                     updateProgressBar(progressBar, 100);
                     clearInterval(interval);
-                } else if (data.status === 'processing') {
+                } else if (data.status === 'processing' || data.status === 'pending') {
                     // 保持处理中状态
                     statusBadge.textContent = '处理中...';
+                    statusBadge.className = 'status-badge status-processing';
                     // 确保进度为30%
                      updateProgressBar(progressBar, 30);
                 } else if (data.status === 'failed') {
-                    statusBadge.textContent = '失败';
+                    markFailed(itemEl, data.error || '导入失败');
+                    clearInterval(interval);
+                } else if (data.status === '') {
+                    statusBadge.textContent = '未找到任务';
                     statusBadge.className = 'status-badge status-error';
                     clearInterval(interval);
                 }

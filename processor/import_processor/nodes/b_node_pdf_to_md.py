@@ -1,5 +1,6 @@
 import time
 import zipfile
+import re
 from pathlib import Path
 
 import requests
@@ -9,6 +10,7 @@ from processor.import_processor.base import BaseNode, setup_logging
 from processor.import_processor.exceptions import (
     StateFieldError,
     FileProcessingError,
+    ValidationError,
 )
 from processor.import_processor.state import ImportGraphState
 
@@ -40,6 +42,15 @@ class NodePDFToMD(BaseNode):
 
         with open(md_path, "r", encoding="utf-8") as f:
             md_content = f.read()
+
+        # 扫描件/加密 PDF 可能解析出空文本或只有图片占位
+        plain_text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", md_content or "")
+        plain_text = re.sub(r"<[^>]+>", "", plain_text)
+        plain_text = re.sub(r"[#>*_`\-\s]+", "", plain_text)
+        if not plain_text:
+            raise ValidationError(
+                message="PDF 未解析出可用文本（可能为扫描件/加密 PDF），请改用可读文本 PDF 或 Markdown"
+            )
 
         state["md_content"] = md_content
         state["md_path"] = md_path
@@ -141,7 +152,9 @@ class NodePDFToMD(BaseNode):
             if task_state == "done":
                 return extract_result["full_zip_url"]
             if task_state == "failed":
-                raise FileProcessingError(message="服务器解析失败")
+                raise ValidationError(
+                    message="PDF 解析失败，请确认文件未损坏、未加密且为可读文本 PDF 或 Markdown"
+                )
 
             print(f"--- 轮询 处理中... 已耗时 {elapsed:.0f}s ---")
             time.sleep(pull_interval)

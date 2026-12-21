@@ -26,7 +26,12 @@ class QueryGraphState(TypedDict):
     answer: str  # 最终生成的答案 (三种情况，拒绝，澄清，回答)
 
     # 辅助信息
-    item_names: List[str]  # 提取出的商品名称
+    item_names: List[str]  # 识别出的知识项（内部沿用旧字段名，语义为 6 个规范知识项）
     rewritten_query: str  # 改写后的问题
     history: list  # 历史对话记录
     is_stream: bool  # 是否流式输出
+
+    # 来源与错误
+    sources: list  # 回答引用的本地来源（最多 3 条）
+    knowledge_items: List[str]  # 本轮命中的规范知识项
+    error: str  # 可读错误信息

@@ -1,6 +1,7 @@
 import json
 
 from config.milvus_config import milvus_config
+from config.travel_kb_config import KB_ERROR_TEXT
 from processor.query_processor.base import NodeBase
 from processor.query_processor.state import QueryGraphState
 from utils.embedding_utils import generate_embeddings
@@ -67,6 +68,8 @@ class NodeSearchEmbedding(NodeBase):
             limit=10,
             output_fields=["chunk_id", "content", "item_name", "title", "file_title"],
         )
+        if response is None:
+            raise RuntimeError(KB_ERROR_TEXT)
 
         # hybrid_search 返回 list[list[hit]]，hit 形如 {"id", "distance", "entity"}
         # 这里"拍平"成扁平 dict，e 节点 RRF 直接用
@@ -88,8 +91,8 @@ class NodeSearchEmbedding(NodeBase):
 
 if __name__ == "__main__":
     init_state = {
-        "item_names": ["HUAWEIMateBookB5-330笔记本电脑"],
-        "rewritten_query": "你好，帮我查询一下b5电脑的安装流程?",
+        "item_names": ["景点"],
+        "rewritten_query": "三亚有哪些必去景点？",
     }
     response = NodeSearchEmbedding().process(state=init_state)
     print(json.dumps(response, ensure_ascii=False, indent=4))

@@ -44,7 +44,9 @@ temp/
 
 # ===== 数据与产物 =====
 # 知识库原始文档、解析结果、向量缓存等，体积大且可重建
-data/
+# 例外：旅游演示资料（data/travel）体积小且是项目必交资料，纳入版本管理
+data/*
+!data/travel/
 output/
 outputs/
 uploads/
