@@ -231,6 +231,8 @@ class NodeAnswerOutput(NodeBase):
                 sources=sources,
                 image_urls=image_urls,
                 message_id=None,
+                user_id=str(state.get("user_id") or ""),
+                username=str(state.get("username") or ""),
             )
 
     def _format_reranked_docs(self, reranked_docs, char_budget) -> Tuple[str, int]:

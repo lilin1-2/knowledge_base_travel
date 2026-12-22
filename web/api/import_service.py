@@ -8,14 +8,27 @@ from typing import List, Dict, Any
 
 import dotenv
 import uvicorn
-from fastapi import FastAPI, BackgroundTasks, UploadFile, File
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Request, Response, UploadFile
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import FileResponse, RedirectResponse
+
+dotenv.load_dotenv()
 
 from config.minio_config import minio_config
 from config.travel_kb_config import KB_ERROR_TEXT
 from processor.import_processor.exceptions import ImportProcessError
 from processor.import_processor.main_graph import KBImportWorkflow
+from utils.auth_utils import (
+    add_audit_log,
+    clear_auth_cookie,
+    client_ip,
+    ensure_admin_user,
+    get_current_user,
+    get_token_from_request,
+    get_user_optional,
+    require_admin,
+    revoke_token,
+)
 from utils.minio_utils import get_minio_client
 from utils.task_utils import (
     add_running_task,
@@ -32,9 +45,6 @@ from utils.task_utils import (
     TASK_STATUS_FAILED,
 )
 
-# 加载配置文件
-dotenv.load_dotenv()
-
 logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {".pdf", ".md"}
@@ -46,11 +56,20 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+def _startup():
+    try:
+        ensure_admin_user()
+    except Exception as exc:
+        logger.exception("初始化管理员账号失败: %s", exc)
+        raise
 
 
 @app.get("/health")
@@ -70,6 +89,22 @@ def index():
     return RedirectResponse(url="/import.html")
 
 
+@app.get("/auth/me")
+def auth_me(current_user: Dict[str, Any] = Depends(get_current_user)):
+    return {"user": current_user}
+
+
+@app.post("/auth/logout")
+def auth_logout(response: Response, request: Request):
+    token = get_token_from_request(request)
+    user = get_user_optional(request)
+    revoke_token(token)
+    clear_auth_cookie(response)
+    if user:
+        add_audit_log(user, "logout", "退出登录", client_ip(request))
+    return {"ok": True}
+
+
 def _readable_import_error(exc: Exception) -> str:
     """把节点包装异常还原为可读的失败原因，避免把堆栈返回给前端。"""
     if isinstance(exc, ImportProcessError):
@@ -82,7 +117,12 @@ def _readable_import_error(exc: Exception) -> str:
 
 
 @app.post("/upload", summary="上传旅游知识库文件", description="支持 PDF/Markdown，按“知识项-文档名”命名")
-async def upload_file(bg_task: BackgroundTasks, files: List[UploadFile] = File(...)):
+async def upload_file(
+    bg_task: BackgroundTasks,
+    request: Request,
+    files: List[UploadFile] = File(...),
+    current_user: Dict[str, Any] = Depends(require_admin),
+):
     print("上传文件到服务器本地...")
     task_ids: List[str] = []
     failed_files: List[Dict[str, str]] = []
@@ -148,6 +188,13 @@ async def upload_file(bg_task: BackgroundTasks, files: List[UploadFile] = File(.
         # 调用工作流
         bg_task.add_task(run_graph_task, task_id, file_dir, import_file_path)
 
+    uploaded_names = "、".join((f.filename or "") for f in files)
+    add_audit_log(
+        current_user,
+        "import_upload",
+        f"上传文件：{uploaded_names}；成功 {len(task_ids)} 个，校验失败 {len(failed_files)} 个",
+        client_ip(request),
+    )
     return {
         "code": 200,
         "message": "文件上传完成" if not failed_files else "文件上传完成（部分文件未通过校验）",
@@ -178,7 +225,10 @@ def run_graph_task(task_id, file_dir, import_file_path):
 
 
 @app.get("/status/{task_id}")
-async def get_status(task_id: str):
+async def get_status(
+    task_id: str,
+    current_user: Dict[str, Any] = Depends(require_admin),
+):
     task_status_info: Dict[str, Any] = {
         "code": 200,
         "task_id": task_id,

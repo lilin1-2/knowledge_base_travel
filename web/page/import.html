@@ -10,8 +10,38 @@
             background-color: #f5f7fa;
             margin: 0;
             padding: 20px;
-            display: flex;
-            justify-content: center;
+        }
+        .page-wrap {
+            max-width: 860px;
+            margin: 0 auto;
+        }
+        .topbar {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            background: linear-gradient(90deg, rgba(52,152,219,.10), rgba(91,124,250,.10)), #fff;
+            border: 1px solid #e3e8f0;
+            border-radius: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar .brand { font-weight: 700; color: #2c3e50; }
+        .topbar .nav { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+        .topbar a { color: #3b5bdb; text-decoration: none; }
+        .topbar a:hover { text-decoration: underline; }
+        .topbar .top-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+        .topbar .pill { font-size: 12px; color: #42526e; padding: 5px 10px; border: 1px solid #e3e8f0; border-radius: 999px; background: #f8fafc; }
+        .topbar .btn { padding: 7px 12px; font-size: 12px; }
+        .auth-error { display: none; margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; border: 1px solid #f5c2bd; background: #fdecea; color: #a3241a; font-size: 13px; white-space: pre-wrap; }
+        .forbidden-panel { display: none; text-align: center; padding: 40px 20px; }
+        .forbidden-panel h1 { margin-bottom: 12px; }
+        .forbidden-panel a { color: #3b5bdb; }
+        .btn-ghost { background: #fff; color: #42526e; border: 1px solid #d8dee8; }
+        .btn-ghost:hover { background: #f4f7fb; }
+        .container {
+            display: none;
+            margin: 0 auto;
         }
         .container {
             width: 100%;
@@ -62,6 +92,14 @@
         .btn:disabled {
             background-color: #bdc3c7;
             cursor: not-allowed;
+        }
+        .topbar .btn-ghost {
+            background: #fff;
+            color: #42526e;
+            border: 1px solid #d8dee8;
+        }
+        .topbar .btn-ghost:hover {
+            background: #f4f7fb;
         }
         .file-list {
             margin-top: 30px;
@@ -159,18 +197,41 @@
 </head>
 <body>
 
-<div class="container">
-    <h1>📄 旅游知识库文件导入</h1>
-    <p class="upload-hint">支持 PDF / Markdown，按“知识项-文档名”命名（如：景点-三亚必去景点.md）</p>
-    
-    <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
-        <div class="upload-icon">☁️</div>
-        <p>点击或拖拽文件到此处 (PDF/MD)</p>
-        <input type="file" id="fileInput" class="file-input" multiple accept=".pdf,.md">
+<div class="page-wrap">
+    <div class="topbar" id="topbar">
+        <div class="brand">📄 旅游知识库文件导入</div>
+        <div class="nav">
+            <a href="http://127.0.0.1:8001/chat.html">返回问答</a>
+            <a href="http://127.0.0.1:8001/history.html">历史查询</a>
+            <a href="http://127.0.0.1:8001/logs.html?tab=admin">管理后台</a>
+        </div>
+        <div class="top-actions">
+            <span class="pill" id="userPill">加载中...</span>
+            <button class="btn btn-ghost" id="btnLogout" type="button">退出登录</button>
+        </div>
     </div>
 
-    <div id="fileList" class="file-list">
-        <!-- 文件列表将在这里生成 -->
+    <div class="auth-error" id="authError"></div>
+
+    <div class="container" id="uploadPanel">
+        <h1>📄 旅游知识库文件导入</h1>
+        <p class="upload-hint">支持 PDF / Markdown，按“知识项-文档名”命名（如：景点-三亚必去景点.md）</p>
+        
+        <div class="upload-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">☁️</div>
+            <p>点击或拖拽文件到此处 (PDF/MD)</p>
+            <input type="file" id="fileInput" class="file-input" multiple accept=".pdf,.md">
+        </div>
+
+        <div id="fileList" class="file-list">
+            <!-- 文件列表将在这里生成 -->
+        </div>
+    </div>
+
+    <div class="container forbidden-panel" id="forbiddenPanel">
+        <h1>仅管理员可导入资料</h1>
+        <p>当前账号没有导入权限，请使用管理员账号登录，或返回问答页。</p>
+        <p><a href="http://127.0.0.1:8001/chat.html">返回问答</a></p>
     </div>
 </div>
 
@@ -179,8 +240,59 @@
     const fileInput = document.getElementById('fileInput');
     const fileList = document.getElementById('fileList');
     
-    // 模拟后端API地址
     const API_BASE = 'http://127.0.0.1:8000';
+    const QUERY_BASE = 'http://127.0.0.1:8001';
+    const topbar = document.getElementById('topbar');
+    const uploadPanel = document.getElementById('uploadPanel');
+    const forbiddenPanel = document.getElementById('forbiddenPanel');
+    const authError = document.getElementById('authError');
+    let currentUser = null;
+
+    function goLogin() {
+        location.href = `${QUERY_BASE}/login.html?next=` + encodeURIComponent(location.href);
+    }
+
+    async function apiFetch(url, options = {}) {
+        const res = await fetch(url, { credentials: 'include', ...options });
+        if (res.status === 401) {
+            goLogin();
+            throw new Error('登录已过期，正在跳转登录页');
+        }
+        return res;
+    }
+
+    async function initAuth() {
+        try {
+            const res = await fetch(`${QUERY_BASE}/auth/me`, { credentials: 'include' });
+            if (res.status === 401 || res.status === 403) {
+                goLogin();
+                return;
+            }
+            if (!res.ok) {
+                throw new Error(`鉴权失败（HTTP ${res.status}）`);
+            }
+            const data = await res.json();
+            currentUser = data.user || {};
+            topbar.style.display = 'flex';
+            document.getElementById('userPill').textContent =
+                `${currentUser.display_name || currentUser.username}（${currentUser.role === 'admin' ? '管理员' : '普通用户'}）`;
+            if (currentUser.role === 'admin') {
+                uploadPanel.style.display = 'block';
+            } else {
+                forbiddenPanel.style.display = 'block';
+            }
+        } catch (err) {
+            authError.textContent = '无法确认登录状态，请确认问答服务（:8001）已启动后刷新重试。';
+            authError.style.display = 'block';
+        }
+    }
+
+    document.getElementById('btnLogout').addEventListener('click', async () => {
+        try {
+            await fetch(`${QUERY_BASE}/auth/logout`, { method: 'POST', credentials: 'include' });
+        } catch (_) {}
+        location.href = `${QUERY_BASE}/login.html`;
+    });
 
     dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -203,6 +315,7 @@
     });
 
     function handleFiles(files) {
+        if (!currentUser || currentUser.role !== 'admin') return;
         Array.from(files).forEach((file) => {
             const error = validateFile(file);
             if (error) {
@@ -333,12 +446,15 @@
             // 模拟上传进度
             updateProgressBar(progressBar, 50);
 
-            const response = await fetch(`${API_BASE}/upload`, {
+            const response = await apiFetch(`${API_BASE}/upload`, {
                 method: 'POST',
                 body: formData
             });
 
             if (!response.ok) {
+                if (response.status === 403) {
+                    throw new Error('无权限：仅管理员可导入资料');
+                }
                 throw new Error(await readErrorMessage(response));
             }
             
@@ -421,7 +537,14 @@
         
         const interval = setInterval(async () =>{
             try {
-                const res = await fetch(`${API_BASE}/status/${taskId}`);
+                const res = await apiFetch(`${API_BASE}/status/${taskId}`);
+                if (res.status === 403) {
+                    let detail = '无权限查看该任务';
+                    try { const d = await res.json(); detail = d.detail || detail; } catch (_) {}
+                    markFailed(itemEl, detail);
+                    clearInterval(interval);
+                    return;
+                }
                 if (!res.ok) throw new Error(`状态查询失败（HTTP ${res.status}）`);
                 const data = await res.json();
 
@@ -449,9 +572,14 @@
                 }
             } catch (e) {
                 console.error('Polling error', e);
+                if (e && e.message && e.message.includes('登录')) {
+                    clearInterval(interval);
+                }
             }
         }, 2000); // 每2秒轮询一次
     }
+
+    initAuth();
 </script>
 
 </body>

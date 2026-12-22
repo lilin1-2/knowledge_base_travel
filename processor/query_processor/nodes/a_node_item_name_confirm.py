@@ -78,6 +78,8 @@ class NodeItemNameConfirm(NodeBase):
             session_id=session_id,
             role="user",
             text=original_query,
+            user_id=str(state.get("user_id") or ""),
+            username=str(state.get("username") or ""),
         )
         state["message_id"] = message_id
 
@@ -207,6 +209,8 @@ class NodeItemNameConfirm(NodeBase):
             rewritten_query=state.get("rewritten_query") or "",
             item_names=state.get("knowledge_items") or [],
             message_id=message_id,
+            user_id=str(state.get("user_id") or ""),
+            username=str(state.get("username") or ""),
         )
         if state.get("answer"):
             save_chat_message(
@@ -216,6 +220,8 @@ class NodeItemNameConfirm(NodeBase):
                 rewritten_query=state.get("rewritten_query") or "",
                 item_names=[],
                 sources=[],
+                user_id=str(state.get("user_id") or ""),
+                username=str(state.get("username") or ""),
             )
 
 

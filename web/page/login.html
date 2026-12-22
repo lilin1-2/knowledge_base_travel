@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>旅游知识库 · 登录</title>
+  <style>
+    :root{
+      --bg:#f3f5f7; --panel:#fff; --text:#1f2d3d; --muted:#7a869a;
+      --brand:#1aa7ff; --brand2:#5b7cfa; --border:#e6e9ef;
+      --danger:#e74c3c; --shadow:0 14px 36px rgba(31,45,61,.14);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:18px;
+      font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,Arial,sans-serif;
+      color:var(--text);
+      background:radial-gradient(1000px 520px at 15% 0%,rgba(26,167,255,.20),transparent 60%),
+                 radial-gradient(900px 480px at 90% 15%,rgba(91,124,250,.20),transparent 55%),var(--bg);
+    }
+    .card{
+      width:100%; max-width:430px; background:var(--panel); border:1px solid var(--border);
+      border-radius:18px; box-shadow:var(--shadow); padding:28px 28px 24px;
+    }
+    .brand{display:flex; align-items:center; gap:10px; margin-bottom:18px}
+    .logo{width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,var(--brand),var(--brand2));
+      box-shadow:0 8px 18px rgba(26,167,255,.25)}
+    .brand-text{line-height:1.15}
+    .brand-text strong{font-size:14px}
+    .brand-text span{display:block; font-size:12px; color:var(--muted); margin-top:3px}
+    h1{margin:0 0 4px; font-size:22px}
+    .sub{margin:0 0 18px; font-size:13px; color:var(--muted)}
+    .tabs{display:flex; background:#eef2f7; border-radius:10px; padding:4px; margin-bottom:18px}
+    .tab{flex:1; border:0; background:transparent; padding:9px 0; border-radius:8px; cursor:pointer;
+      font-size:14px; color:#526173; font-weight:600}
+    .tab.active{background:#fff; color:var(--brand2); box-shadow:0 2px 8px rgba(31,45,61,.08)}
+    label{display:block; font-size:13px; color:#42526e; margin:12px 0 6px; font-weight:600}
+    input{width:100%; padding:10px 12px; border:1px solid #d8dee8; border-radius:9px; font-size:14px; outline:none}
+    input:focus{border-color:var(--brand); box-shadow:0 0 0 3px rgba(26,167,255,.14)}
+    .btn{width:100%; border:0; margin-top:18px; padding:11px 12px; border-radius:10px; color:#fff; cursor:pointer;
+      font-size:14px; font-weight:600; background:linear-gradient(135deg,var(--brand),var(--brand2))}
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+    .form-error{display:none; margin-top:12px; padding:9px 10px; border-radius:8px; font-size:13px;
+      color:#a3241a; background:#fdecea; border:1px solid #f6c6c2; line-height:1.45; white-space:pre-wrap}
+    .hidden{display:none !important}
+    .foot{margin-top:16px; text-align:center; font-size:12px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <div class="logo"></div>
+      <div class="brand-text">
+        <strong>旅游知识库</strong>
+        <span>旅游资料智能问答与检索演示</span>
+      </div>
+    </div>
+    <h1>旅游知识库 · 登录</h1>
+    <p class="sub">登录后可使用问答、历史查询与日志查看</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" type="button" data-tab="login">登录</button>
+      <button class="tab" type="button" data-tab="register">注册</button>
+    </div>
+
+    <form id="loginForm" autocomplete="on">
+      <label for="loginUsername">用户名</label>
+      <input id="loginUsername" name="username" type="text" autocomplete="username" placeholder="请输入用户名" />
+      <label for="loginPassword">密码</label>
+      <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" />
+      <div class="form-error" id="loginError"></div>
+      <button class="btn" id="loginBtn" type="submit">登录</button>
+    </form>
+
+    <form id="registerForm" class="hidden" autocomplete="on">
+      <label for="registerUsername">用户名</label>
+      <input id="registerUsername" name="username" type="text" autocomplete="username" placeholder="请输入用户名" />
+      <label for="registerPassword">密码</label>
+      <input id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="请输入密码（至少 6 位）" />
+      <label for="registerConfirm">确认密码</label>
+      <input id="registerConfirm" name="confirm" type="password" autocomplete="new-password" placeholder="请再次输入密码" />
+      <div class="form-error" id="registerError"></div>
+      <button class="btn" id="registerBtn" type="submit">注册并登录</button>
+    </form>
+
+    <div class="foot">仅用于课程演示环境 · 请勿使用重要密码</div>
+  </div>
+
+<script>
+  'use strict';
+  const loginTab = document.querySelector('.tab[data-tab="login"]');
+  const registerTab = document.querySelector('.tab[data-tab="register"]');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const loginError = document.getElementById('loginError');
+  const registerError = document.getElementById('registerError');
+
+  function safeNext(raw) {
+    if (!raw) return '/chat.html';
+    let value = String(raw).trim();
+    if (!value) return '/chat.html';
+    if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) {
+      return value;
+    }
+    try {
+      const u = new URL(value);
+      const localHosts = ['127.0.0.1', 'localhost'];
+      if ((u.protocol === 'http:' || u.protocol === 'https:') &&
+          localHosts.includes(u.hostname) &&
+          (u.port === '8000' || u.port === '8001') &&
+          !u.username && !u.password) {
+        return u.href;
+      }
+    } catch (_) {}
+    return '/chat.html';
+  }
+
+  const nextUrl = safeNext(new URLSearchParams(location.search).get('next'));
+
+  function setTab(tab) {
+    const isLogin = tab === 'login';
+    loginTab.classList.toggle('active', isLogin);
+    registerTab.classList.toggle('active', !isLogin);
+    loginForm.classList.toggle('hidden', !isLogin);
+    registerForm.classList.toggle('hidden', isLogin);
+    hideErrors();
+  }
+
+  function hideErrors() {
+    loginError.style.display = 'none';
+    registerError.style.display = 'none';
+  }
+
+  function showError(el, message) {
+    el.textContent = message || '操作失败，请稍后重试';
+    el.style.display = 'block';
+  }
+
+  function detailFromPayload(payload, fallback) {
+    if (!payload) return fallback;
+    if (typeof payload.detail === 'string') return payload.detail;
+    if (Array.isArray(payload.detail)) {
+      return payload.detail.map(x => (x && (x.msg || x.message)) || JSON.stringify(x)).join('；');
+    }
+    if (typeof payload.message === 'string' && payload.message) return payload.message;
+    return fallback;
+  }
+
+  async function postJson(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let payload = null;
+    try { payload = await res.json(); } catch (_) {}
+    return { res, payload };
+  }
+
+  async function checkExistingSession() {
+    try {
+      const res = await fetch('/auth/me', { credentials: 'include' });
+      if (res.ok) {
+        location.replace(nextUrl);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  loginTab.addEventListener('click', () => setTab('login'));
+  registerTab.addEventListener('click', () => setTab('register'));
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideErrors();
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!username || !password) {
+      showError(loginError, '请输入用户名和密码');
+      return;
+    }
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = true;
+    btn.textContent = '登录中...';
+    try {
+      const { res, payload } = await postJson('/auth/login', { username, password });
+      if (!res.ok) {
+        showError(loginError, detailFromPayload(payload, '登录失败，请稍后重试'));
+        return;
+      }
+      location.replace(nextUrl);
+    } catch (err) {
+      showError(loginError, '无法连接服务，请确认问答服务已启动');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '登录';
+    }
+  });
+
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideErrors();
+    const username = document.getElementById('registerUsername').value.trim();
+    const password = document.getElementById('registerPassword').value;
+    const confirm = document.getElementById('registerConfirm').value;
+    if (!username || !password) {
+      showError(registerError, '请输入用户名和密码');
+      return;
+    }
+    if (password !== confirm) {
+      showError(registerError, '两次输入的密码不一致');
+      return;
+    }
+    const btn = document.getElementById('registerBtn');
+    btn.disabled = true;
+    btn.textContent = '注册中...';
+    try {
+      const { res, payload } = await postJson('/auth/register', { username, password });
+      if (!res.ok) {
+        showError(registerError, detailFromPayload(payload, '注册失败，请稍后重试'));
+        return;
+      }
+      location.replace(nextUrl);
+    } catch (err) {
+      showError(registerError, '无法连接服务，请确认问答服务已启动');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '注册并登录';
+    }
+  });
+
+  (async () => {
+    const loggedIn = await checkExistingSession();
+    if (!loggedIn) setTab('login');
+  })();
+</script>
+</body>
+</html>

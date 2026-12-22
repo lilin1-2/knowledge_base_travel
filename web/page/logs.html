@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>日志与可观测 · 旅游知识库</title>
+  <style>
+    :root{
+      --bg:#f3f5f7; --panel:#fff; --text:#1f2d3d; --muted:#7a869a;
+      --brand:#1aa7ff; --brand2:#5b7cfa; --border:#e6e9ef;
+      --danger:#e74c3c; --ok:#2ecc71;
+      --shadow:0 10px 30px rgba(31,45,61,.10);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,Arial,sans-serif;
+      color:var(--text); min-height:100vh;
+      background:radial-gradient(1100px 560px at 15% 0%,rgba(26,167,255,.14),transparent 60%),
+                 radial-gradient(900px 480px at 90% 10%,rgba(91,124,250,.14),transparent 55%),var(--bg);
+    }
+    a{color:var(--brand2); text-decoration:none}
+    a:hover{text-decoration:underline}
+    .app{max-width:1280px; margin:0 auto; padding:18px}
+    .topbar{
+      display:flex; align-items:center; gap:12px; padding:12px 16px; margin-bottom:14px;
+      background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); flex-wrap:wrap;
+    }
+    .brand{display:flex; align-items:center; gap:10px; margin-right:8px}
+    .logo{width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,var(--brand),var(--brand2))}
+    .brand strong{font-size:15px}
+    .nav{display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px}
+    .top-actions{margin-left:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .pill{font-size:12px; color:#42526e; padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:#f8fafc}
+    .btn{
+      border:0; background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff;
+      padding:8px 13px; border-radius:9px; font-size:13px; cursor:pointer; font-weight:600;
+    }
+    .btn:disabled{opacity:.55; cursor:not-allowed}
+    .btn.ghost{background:#fff; color:#42526e; border:1px solid var(--border); font-weight:500}
+    .btn.danger{background:#fff; color:var(--danger); border:1px solid #f3c0ba; font-weight:500}
+    .btn.small{padding:5px 9px; font-size:12px; border-radius:7px}
+    .tabs{display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap}
+    .tab{
+      border:1px solid var(--border); background:#fff; color:#42526e; padding:9px 15px; border-radius:10px;
+      cursor:pointer; font-size:13px; font-weight:600;
+    }
+    .tab.active{background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; border-color:transparent}
+    .card{background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:16px; margin-bottom:14px}
+    .panel{display:none}
+    .panel.active{display:block}
+    .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px}
+    .toolbar input,.toolbar select{padding:8px 10px; border:1px solid #d8dee8; border-radius:8px; font-size:13px; background:#fff; outline:none; min-width:120px}
+    .toolbar input:focus,.toolbar select:focus{border-color:var(--brand); box-shadow:0 0 0 3px rgba(26,167,255,.12)}
+    .table-wrap{overflow-x:auto}
+    table{width:100%; border-collapse:collapse; font-size:12.5px}
+    th,td{padding:8px 8px; border-bottom:1px solid #eef1f5; text-align:left; vertical-align:top}
+    th{font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; background:#fafbfd}
+    .mono{font-family:Consolas,"Courier New",monospace; font-size:12px}
+    .clip{max-width:330px; word-break:break-word; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden}
+    .q-cell{max-width:240px; word-break:break-word}
+    .muted{color:var(--muted); font-size:12px}
+    .empty{padding:24px 10px; text-align:center; color:var(--muted); font-size:13px}
+    .error-box{display:none; margin:10px 0; padding:9px 11px; border:1px solid #f5c2bd; background:#fdecea; color:#a3241a; border-radius:9px; font-size:13px; white-space:pre-wrap}
+    .pager{display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:12px; font-size:12px; color:var(--muted)}
+    .badge{display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; white-space:nowrap}
+    .badge.ok{background:#eaf9f0; color:#1c8a4b}
+    .badge.fail{background:#fdecea; color:#b3372d}
+    .badge.neutral{background:#eef3fb; color:#3b5b86}
+    .chips{display:flex; flex-wrap:wrap; gap:4px; margin-top:4px}
+    .chip{font-size:11px; padding:1px 7px; border-radius:999px; background:#eef6ff; color:#2871a8; border:1px solid #d4e9fb}
+    .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:12px}
+    .stat{border:1px solid var(--border); border-radius:11px; padding:12px; background:#fafcff}
+    .stat .label{font-size:12px; color:var(--muted); margin-bottom:6px}
+    .stat .value{font-size:22px; font-weight:700; color:#213a57}
+    .obs-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-bottom:14px}
+    .obs-card{border:1px solid var(--border); border-radius:11px; padding:14px; background:#fff}
+    .obs-card h3{margin:0 0 8px; font-size:14px}
+    .obs-card p{margin:0 0 10px; font-size:12.5px; color:var(--muted); line-height:1.6}
+    .link-btn{display:inline-block; padding:7px 12px; border-radius:8px; background:#eef6ff; border:1px solid #cfe7fb; color:#14689e; font-size:12.5px; font-weight:600}
+    .link-btn.disabled{opacity:.55; pointer-events:none; background:#f3f5f8; border-color:#e1e6ee; color:#8a97a8}
+    .sub-title{margin:16px 0 10px; font-size:14px}
+    .perm-empty{padding:30px 10px; text-align:center; color:var(--muted); font-size:14px}
+    .hidden{display:none !important}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo"></div>
+        <strong>旅游知识库 · 日志与可观测</strong>
+      </div>
+      <div class="nav">
+        <a href="/chat.html">返回问答</a>
+        <a href="/history.html">历史查询</a>
+        <a href="/logs.html">日志</a>
+        <a id="adminLink" href="/logs.html?tab=admin" style="display:none">管理后台</a>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="userPill">加载中...</span>
+        <button class="btn ghost" id="btnLogout" type="button">退出登录</button>
+      </div>
+    </div>
+
+    <div id="accessError" class="error-box"></div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" type="button" data-tab="queries">查询日志</button>
+      <button class="tab" type="button" data-tab="audit">操作日志</button>
+      <button class="tab" type="button" data-tab="admin" id="tabAdmin" style="display:none">管理后台</button>
+    </div>
+
+    <!-- 查询日志 -->
+    <section class="card panel active" id="panel-queries">
+      <div class="toolbar">
+        <input id="qKeyword" type="text" placeholder="搜索问题/回答/错误" maxlength="100" />
+        <select id="qStatus">
+          <option value="">全部状态</option>
+          <option value="success">成功</option>
+          <option value="failed">失败</option>
+        </select>
+        <select id="qScope" style="display:none">
+          <option value="all">全部用户</option>
+          <option value="own">仅我的</option>
+        </select>
+        <input id="qUsername" type="text" placeholder="按用户名筛选" style="display:none" />
+        <button class="btn" id="qSearch" type="button">查询</button>
+        <button class="btn ghost" id="qRefresh" type="button">刷新</button>
+      </div>
+      <div class="error-box" id="qError"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th id="qThUser" style="display:none">用户</th>
+              <th>问题</th>
+              <th>回答预览</th>
+              <th>范围 / 知识项</th>
+              <th>来源数</th>
+              <th>流式</th>
+              <th>状态</th>
+              <th>耗时</th>
+              <th>Trace</th>
+              <th>错误</th>
+            </tr>
+          </thead>
+          <tbody id="qBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="qEmpty" style="display:none">暂无查询日志</div>
+      <div class="pager">
+        <span id="qPageInfo"></span>
+        <button class="btn ghost small" id="qPrev" type="button">上一页</button>
+        <button class="btn ghost small" id="qNext" type="button">下一页</button>
+      </div>
+    </section>
+
+    <!-- 操作日志 -->
+    <section class="card panel" id="panel-audit">
+      <div class="toolbar">
+        <input id="aKeyword" type="text" placeholder="搜索动作/详情/用户" maxlength="100" />
+        <select id="aAction">
+          <option value="">全部动作</option>
+          <option value="register">register</option>
+          <option value="login">login</option>
+          <option value="login_failed">login_failed</option>
+          <option value="logout">logout</option>
+          <option value="clear_history">clear_history</option>
+          <option value="import_upload">import_upload</option>
+          <option value="toggle_user">toggle_user</option>
+        </select>
+        <select id="aScope" style="display:none">
+          <option value="all">全部用户</option>
+          <option value="own">仅我的</option>
+        </select>
+        <input id="aUsername" type="text" placeholder="按用户名筛选" style="display:none" />
+        <button class="btn" id="aSearch" type="button">查询</button>
+        <button class="btn ghost" id="aRefresh" type="button">刷新</button>
+      </div>
+      <div class="error-box" id="aError"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th id="aThUser" style="display:none">用户</th>
+              <th>动作</th>
+              <th>详情</th>
+              <th>IP</th>
+              <th>是否成功</th>
+            </tr>
+          </thead>
+          <tbody id="aBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="aEmpty" style="display:none">暂无操作日志</div>
+      <div class="pager">
+        <span id="aPageInfo"></span>
+        <button class="btn ghost small" id="aPrev" type="button">上一页</button>
+        <button class="btn ghost small" id="aNext" type="button">下一页</button>
+      </div>
+    </section>
+
+    <!-- 管理后台 -->
+    <section class="panel" id="panel-admin">
+      <div class="card" id="adminCard">
+        <div class="error-box" id="adminError"></div>
+        <div class="cards" id="overviewCards"></div>
+        <div class="obs-grid" id="obsCards"></div>
+        <h3 class="sub-title" style="margin-top:4px">用户管理</h3>
+        <div class="toolbar">
+          <input id="uKeyword" type="text" placeholder="搜索用户名/展示名" maxlength="100" />
+          <select id="uStatus">
+            <option value="">全部状态</option>
+            <option value="active">正常</option>
+            <option value="disabled">已禁用</option>
+          </select>
+          <button class="btn" id="uSearch" type="button">搜索</button>
+          <button class="btn ghost" id="uRefresh" type="button">刷新</button>
+        </div>
+        <div class="error-box" id="uError"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>用户名</th>
+                <th>展示名</th>
+                <th>角色</th>
+                <th>状态</th>
+                <th>创建时间</th>
+                <th>最近登录</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="uBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="uEmpty" style="display:none">暂无用户</div>
+        <div class="pager">
+          <span id="uPageInfo"></span>
+          <button class="btn ghost small" id="uPrev" type="button">上一页</button>
+          <button class="btn ghost small" id="uNext" type="button">下一页</button>
+        </div>
+      </div>
+      <div class="card perm-empty" id="adminDenied" style="display:none">无权限访问管理后台，仅管理员可查看。</div>
+    </section>
+  </div>
+
+<script>
+  'use strict';
+  const state = {
+    user: null,
+    tab: 'queries',
+    queries: { page: 1, pageSize: 20, total: 0 },
+    audit: { page: 1, pageSize: 20, total: 0 },
+    users: { page: 1, pageSize: 20, total: 0 },
+  };
+  const SCOPE_LABELS = {
+    travel: '已检索', clarify: '澄清', out_of_scope: '越界',
+    not_found: '未收录', kb_error: '知识库异常', llm_error: '模型异常',
+    unknown: '未知'
+  };
+  const ROLE_LABELS = { admin: '管理员', user: '普通用户' };
+  const ACTION_LABELS = {
+    register: '注册', login: '登录', login_failed: '登录失败', logout: '退出',
+    clear_history: '清空会话', import_upload: '上传资料', toggle_user: '启停用户'
+  };
+
+  function isAdmin() { return !!(state.user && state.user.role === 'admin'); }
+
+  function goLogin() {
+    location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+  }
+
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(url, { credentials: 'include', ...options });
+    if (res.status === 401) { goLogin(); throw new Error('未登录'); }
+    return res;
+  }
+
+  async function readError(res, fallback) {
+    let raw = '';
+    try { raw = await res.text(); } catch (_) {}
+    try {
+      const data = JSON.parse(raw);
+      if (typeof data.detail === 'string') return data.detail;
+      if (Array.isArray(data.detail)) return data.detail.map(x => (x && (x.msg || x.message)) || JSON.stringify(x)).join('；');
+      if (data.message) return data.message;
+    } catch (_) {}
+    return raw.trim() || fallback || '请求失败';
+  }
+
+  function showError(el, message) {
+    if (!message) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.textContent = message;
+    el.style.display = 'block';
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function formatTime(value) {
+    if (value === null || value === undefined || value === '') return '—';
+    if (typeof value === 'number') {
+      const d = new Date(value * 1000);
+      if (Number.isNaN(d.getTime())) return '—';
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+    return String(value);
+  }
+
+  function isHttpUrl(u) {
+    try { const x = new URL(u, location.origin); return x.protocol === 'http:' || x.protocol === 'https:'; }
+    catch (_) { return false; }
+  }
+
+  function td(text, className) {
+    const el = document.createElement('td');
+    if (className) el.className = className;
+    el.textContent = (text === null || text === undefined || text === '') ? '—' : String(text);
+    return el;
+  }
+
+  function badge(text, cls) {
+    const span = document.createElement('span');
+    span.className = 'badge ' + cls;
+    span.textContent = text;
+    return span;
+  }
+
+  function renderPager(prefix, st) {
+    const totalPages = Math.max(1, Math.ceil(st.total / st.pageSize));
+    document.getElementById(prefix + 'PageInfo').textContent = `第 ${st.page} / ${totalPages} 页 · 共 ${st.total} 条`;
+    document.getElementById(prefix + 'Prev').disabled = st.page <= 1;
+    document.getElementById(prefix + 'Next').disabled = st.page >= totalPages;
+  }
+
+  async function init() {
+    try {
+      const res = await fetch('/auth/me', { credentials: 'include' });
+      if (!res.ok) {
+        if (res.status === 401) { goLogin(); return; }
+        showError(document.getElementById('accessError'), await readError(res, '无权访问该页面'));
+        return;
+      }
+      const data = await res.json();
+      state.user = data.user || {};
+      document.getElementById('userPill').textContent =
+        `${state.user.display_name || state.user.username}（${ROLE_LABELS[state.user.role] || state.user.role}）`;
+      if (isAdmin()) {
+        document.getElementById('adminLink').style.display = '';
+        document.getElementById('tabAdmin').style.display = '';
+        document.getElementById('qScope').style.display = '';
+        document.getElementById('qUsername').style.display = '';
+        document.getElementById('qThUser').style.display = '';
+        document.getElementById('aScope').style.display = '';
+        document.getElementById('aUsername').style.display = '';
+        document.getElementById('aThUser').style.display = '';
+        document.getElementById('qScope').value = 'all';
+        document.getElementById('aScope').value = 'all';
+      }
+      const params = new URLSearchParams(location.search);
+      const tab = params.get('tab') || 'queries';
+      switchTab(tab === 'admin' && !isAdmin() ? 'denied' : tab, false);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('accessError'), '无法加载页面，请稍后重试');
+    }
+  }
+
+  function switchTab(tab, updateUrl = true) {
+    if (tab === 'admin' && !isAdmin()) tab = 'denied';
+    state.tab = tab;
+    for (const btn of document.querySelectorAll('.tab')) btn.classList.toggle('active', btn.dataset.tab === tab);
+    for (const panel of document.querySelectorAll('.panel')) panel.classList.remove('active');
+    if (tab === 'denied') {
+      document.getElementById('panel-admin').classList.add('active');
+      document.getElementById('adminCard').style.display = 'none';
+      document.getElementById('adminDenied').style.display = 'block';
+    } else {
+      document.getElementById('panel-admin').style.display = '';
+      document.getElementById('adminCard').style.display = '';
+      document.getElementById('adminDenied').style.display = 'none';
+      const panel = document.getElementById('panel-' + tab);
+      if (panel) panel.classList.add('active');
+    }
+    if (updateUrl) {
+      const url = tab === 'admin' ? '/logs.html?tab=admin' : (tab === 'queries' ? '/logs.html' : '/logs.html?tab=' + tab);
+      history.replaceState(null, '', url);
+    }
+    if (tab === 'queries') loadQueries();
+    if (tab === 'audit') loadAudit();
+    if (tab === 'admin') { loadOverview(); loadUsers(); }
+  }
+
+  // ---------- 查询日志 ----------
+  async function loadQueries() {
+    showError(document.getElementById('qError'), '');
+    const st = state.queries;
+    const params = new URLSearchParams();
+    params.set('page', String(st.page));
+    params.set('page_size', String(st.pageSize));
+    const keyword = document.getElementById('qKeyword').value.trim();
+    const status = document.getElementById('qStatus').value;
+    if (keyword) params.set('keyword', keyword);
+    if (status) params.set('status', status);
+    if (isAdmin()) {
+      params.set('scope', document.getElementById('qScope').value || 'all');
+      const username = document.getElementById('qUsername').value.trim();
+      if (username) params.set('username', username);
+    }
+    try {
+      const res = await apiFetch('/api/logs/queries?' + params.toString());
+      if (!res.ok) {
+        showError(document.getElementById('qError'), await readError(res, res.status === 403 ? '无权限查看该范围的数据' : '加载查询日志失败'));
+        return;
+      }
+      const data = await res.json();
+      st.total = Number(data.total || 0);
+      st.pageSize = Number(data.page_size || st.pageSize);
+      st.page = Number(data.page || st.page);
+      renderQueries(data.items || []);
+      renderPager('q', st);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('qError'), '加载查询日志失败，请稍后重试');
+    }
+  }
+
+  function renderQueries(items) {
+    const body = document.getElementById('qBody');
+    body.innerHTML = '';
+    document.getElementById('qEmpty').style.display = items.length ? 'none' : 'block';
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      tr.appendChild(td(formatTime(item.time || item.created_at)));
+      if (isAdmin()) tr.appendChild(td(item.username || item.user_id || '—'));
+      tr.appendChild(td(item.query, 'q-cell mono'));
+      const preview = td(item.answer_preview, 'clip');
+      tr.appendChild(preview);
+
+      const scopeTd = document.createElement('td');
+      const scopeSpan = document.createElement('span');
+      scopeSpan.className = 'muted';
+      scopeSpan.textContent = SCOPE_LABELS[item.scope] || (item.scope || '—');
+      scopeTd.appendChild(scopeSpan);
+      const itemsArr = Array.isArray(item.knowledge_items) ? item.knowledge_items : [];
+      if (itemsArr.length) {
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+        for (const name of itemsArr) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = name;
+          chips.appendChild(chip);
+        }
+        scopeTd.appendChild(chips);
+      }
+      tr.appendChild(scopeTd);
+
+      tr.appendChild(td(item.sources_count ?? 0));
+      tr.appendChild(td(item.is_stream ? '是' : '否'));
+
+      const statusTd = document.createElement('td');
+      statusTd.appendChild(badge(item.status === 'success' ? '成功' : (item.status === 'failed' ? '失败' : (item.status || '—')),
+        item.status === 'success' ? 'ok' : (item.status === 'failed' ? 'fail' : 'neutral')));
+      tr.appendChild(statusTd);
+
+      tr.appendChild(td((item.duration_ms ?? 0) + ' ms'));
+
+      const traceTd = document.createElement('td');
+      if (item.trace_url && isHttpUrl(item.trace_url)) {
+        const a = document.createElement('a');
+        a.href = item.trace_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = '查看 Trace';
+        traceTd.appendChild(a);
+      } else {
+        traceTd.textContent = item.trace_id ? String(item.trace_id).slice(0, 10) + '…' : '—';
+        if (item.trace_id) traceTd.title = String(item.trace_id);
+      }
+      tr.appendChild(traceTd);
+
+      tr.appendChild(td(item.error, 'q-cell'));
+      body.appendChild(tr);
+    }
+  }
+
+  // ---------- 操作日志 ----------
+  async function loadAudit() {
+    showError(document.getElementById('aError'), '');
+    const st = state.audit;
+    const params = new URLSearchParams();
+    params.set('page', String(st.page));
+    params.set('page_size', String(st.pageSize));
+    const keyword = document.getElementById('aKeyword').value.trim();
+    const action = document.getElementById('aAction').value;
+    if (keyword) params.set('keyword', keyword);
+    if (action) params.set('action', action);
+    if (isAdmin()) {
+      params.set('scope', document.getElementById('aScope').value || 'all');
+      const username = document.getElementById('aUsername').value.trim();
+      if (username) params.set('username', username);
+    }
+    try {
+      const res = await apiFetch('/api/logs/audit?' + params.toString());
+      if (!res.ok) {
+        showError(document.getElementById('aError'), await readError(res, res.status === 403 ? '无权限查看该范围的数据' : '加载操作日志失败'));
+        return;
+      }
+      const data = await res.json();
+      st.total = Number(data.total || 0);
+      st.pageSize = Number(data.page_size || st.pageSize);
+      st.page = Number(data.page || st.page);
+      renderAudit(data.items || []);
+      renderPager('a', st);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('aError'), '加载操作日志失败，请稍后重试');
+    }
+  }
+
+  function renderAudit(items) {
+    const body = document.getElementById('aBody');
+    body.innerHTML = '';
+    document.getElementById('aEmpty').style.display = items.length ? 'none' : 'block';
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      tr.appendChild(td(formatTime(item.time || item.created_at)));
+      if (isAdmin()) tr.appendChild(td(item.username || item.user_id || '—'));
+      const actionTd = document.createElement('td');
+      actionTd.textContent = `${ACTION_LABELS[item.action] || item.action || '—'} (${item.action || '—'})`;
+      tr.appendChild(actionTd);
+      tr.appendChild(td(item.detail, 'clip'));
+      tr.appendChild(td(item.ip, 'mono'));
+      const okTd = document.createElement('td');
+      okTd.appendChild(badge(item.success ? '成功' : '失败', item.success ? 'ok' : 'fail'));
+      tr.appendChild(okTd);
+      body.appendChild(tr);
+    }
+  }
+
+  // ---------- 管理后台 ----------
+  async function loadOverview() {
+    showError(document.getElementById('adminError'), '');
+    try {
+      const res = await apiFetch('/api/admin/overview');
+      if (!res.ok) {
+        showError(document.getElementById('adminError'), await readError(res, res.status === 403 ? '无权限访问管理后台' : '加载管理概览失败'));
+        return;
+      }
+      const data = await res.json();
+      renderOverview(data);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('adminError'), '加载管理概览失败，请稍后重试');
+    }
+  }
+
+  function statCard(label, value) {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    const l = document.createElement('div');
+    l.className = 'label';
+    l.textContent = label;
+    const v = document.createElement('div');
+    v.className = 'value';
+    v.textContent = String(value ?? '—');
+    div.appendChild(l);
+    div.appendChild(v);
+    return div;
+  }
+
+  function renderOverview(data) {
+    const cards = document.getElementById('overviewCards');
+    cards.innerHTML = '';
+    cards.appendChild(statCard('用户总数', data.total_users));
+    cards.appendChild(statCard('活跃用户', data.active_users));
+    cards.appendChild(statCard('查询总数', data.total_queries));
+    cards.appendChild(statCard('今日查询', data.today_queries));
+    cards.appendChild(statCard('失败查询', data.failed_queries));
+    cards.appendChild(statCard('会话总数', data.total_sessions));
+
+    const obs = document.getElementById('obsCards');
+    obs.innerHTML = '';
+    const lf = document.createElement('div');
+    lf.className = 'obs-card';
+    const lfH = document.createElement('h3');
+    lfH.textContent = 'Langfuse 链路追踪';
+    lf.appendChild(lfH);
+    const lfP = document.createElement('p');
+    lfP.textContent = data.langfuse_configured
+      ? '已配置 Langfuse，问答链路与查询日志中的 Trace 可在控制台查看。'
+      : '未配置 Langfuse（LANGFUSE_PUBLIC_KEY / SECRET_KEY），问答功能不受影响。';
+    lf.appendChild(lfP);
+    if (data.langfuse_url && isHttpUrl(data.langfuse_url)) {
+      const a = document.createElement('a');
+      a.className = 'link-btn';
+      a.href = data.langfuse_url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = '打开 Langfuse 控制台';
+      lf.appendChild(a);
+    } else {
+      const s = document.createElement('span');
+      s.className = 'link-btn disabled';
+      s.textContent = '打开 Langfuse 控制台';
+      lf.appendChild(s);
+    }
+    obs.appendChild(lf);
+
+    const lc = document.createElement('div');
+    lc.className = 'obs-card';
+    const lcH = document.createElement('h3');
+    lcH.textContent = 'Locust 压测报告';
+    lc.appendChild(lcH);
+    const lcP = document.createElement('p');
+    lcP.textContent = data.locust_report_url
+      ? '已生成压测报告，可在新窗口查看。'
+      : '未生成报告（运行 docs/perf 说明中的 Locust 命令后出现）。';
+    lc.appendChild(lcP);
+    if (data.locust_report_url && typeof data.locust_report_url === 'string' && data.locust_report_url.startsWith('/perf/')) {
+      const a = document.createElement('a');
+      a.className = 'link-btn';
+      a.href = data.locust_report_url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = '查看压测报告';
+      lc.appendChild(a);
+    } else {
+      const s = document.createElement('span');
+      s.className = 'link-btn disabled';
+      s.textContent = '查看压测报告';
+      lc.appendChild(s);
+    }
+    obs.appendChild(lc);
+  }
+
+  async function loadUsers() {
+    showError(document.getElementById('uError'), '');
+    const st = state.users;
+    const params = new URLSearchParams();
+    params.set('page', String(st.page));
+    params.set('page_size', String(st.pageSize));
+    const keyword = document.getElementById('uKeyword').value.trim();
+    const status = document.getElementById('uStatus').value;
+    if (keyword) params.set('keyword', keyword);
+    if (status) params.set('status', status);
+    try {
+      const res = await apiFetch('/api/admin/users?' + params.toString());
+      if (!res.ok) {
+        showError(document.getElementById('uError'), await readError(res, res.status === 403 ? '无权限查看用户列表' : '加载用户列表失败'));
+        return;
+      }
+      const data = await res.json();
+      st.total = Number(data.total || 0);
+      st.pageSize = Number(data.page_size || st.pageSize);
+      st.page = Number(data.page || st.page);
+      renderUsers(data.items || []);
+      renderPager('u', st);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('uError'), '加载用户列表失败，请稍后重试');
+    }
+  }
+
+  function renderUsers(items) {
+    const body = document.getElementById('uBody');
+    body.innerHTML = '';
+    document.getElementById('uEmpty').style.display = items.length ? 'none' : 'block';
+    for (const user of items) {
+      const tr = document.createElement('tr');
+      tr.appendChild(td(user.username, 'mono'));
+      tr.appendChild(td(user.display_name || '—'));
+      tr.appendChild(td(ROLE_LABELS[user.role] || user.role || '—'));
+      const statusTd = document.createElement('td');
+      statusTd.appendChild(badge(user.status === 'active' ? '正常' : '已禁用', user.status === 'active' ? 'ok' : 'fail'));
+      tr.appendChild(statusTd);
+      tr.appendChild(td(user.created_time || formatTime(user.created_at)));
+      tr.appendChild(td(user.last_login_time || formatTime(user.last_login_at)));
+
+      const opTd = document.createElement('td');
+      const self = state.user && String(state.user.id) === String(user.id);
+      if (!self) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn small ' + (user.status === 'active' ? 'danger' : 'ghost');
+        btn.textContent = user.status === 'active' ? '禁用' : '启用';
+        btn.addEventListener('click', () => toggleUser(user));
+        opTd.appendChild(btn);
+      } else {
+        opTd.textContent = '当前账号';
+        opTd.className = 'muted';
+      }
+      tr.appendChild(opTd);
+      body.appendChild(tr);
+    }
+  }
+
+  async function toggleUser(user) {
+    const nextStatus = user.status === 'active' ? 'disabled' : 'active';
+    const verb = nextStatus === 'disabled' ? '禁用' : '启用';
+    if (!confirm(`确认${verb}账号 ${user.username} 吗？`)) return;
+    showError(document.getElementById('uError'), '');
+    try {
+      const res = await apiFetch('/api/admin/users/' + encodeURIComponent(user.id) + '/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        showError(document.getElementById('uError'), await readError(res, `${verb}账号失败`));
+        return;
+      }
+      await loadUsers();
+      await loadOverview();
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(document.getElementById('uError'), `${verb}账号失败，请稍后重试`);
+    }
+  }
+
+  // ---------- 事件绑定 ----------
+  for (const btn of document.querySelectorAll('.tab')) {
+    if (btn.id === 'tabAdmin') {
+      btn.addEventListener('click', () => switchTab('admin'));
+    } else {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    }
+  }
+  document.getElementById('qSearch').addEventListener('click', () => { state.queries.page = 1; loadQueries(); });
+  document.getElementById('qRefresh').addEventListener('click', () => loadQueries());
+  document.getElementById('qKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.queries.page = 1; loadQueries(); } });
+  document.getElementById('qUsername').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.queries.page = 1; loadQueries(); } });
+  document.getElementById('qPrev').addEventListener('click', () => { if (state.queries.page > 1) { state.queries.page -= 1; loadQueries(); } });
+  document.getElementById('qNext').addEventListener('click', () => {
+    if (state.queries.page < Math.max(1, Math.ceil(state.queries.total / state.queries.pageSize))) { state.queries.page += 1; loadQueries(); }
+  });
+
+  document.getElementById('aSearch').addEventListener('click', () => { state.audit.page = 1; loadAudit(); });
+  document.getElementById('aRefresh').addEventListener('click', () => loadAudit());
+  document.getElementById('aKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.audit.page = 1; loadAudit(); } });
+  document.getElementById('aUsername').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.audit.page = 1; loadAudit(); } });
+  document.getElementById('aPrev').addEventListener('click', () => { if (state.audit.page > 1) { state.audit.page -= 1; loadAudit(); } });
+  document.getElementById('aNext').addEventListener('click', () => {
+    if (state.audit.page < Math.max(1, Math.ceil(state.audit.total / state.audit.pageSize))) { state.audit.page += 1; loadAudit(); }
+  });
+
+  document.getElementById('uSearch').addEventListener('click', () => { state.users.page = 1; loadUsers(); });
+  document.getElementById('uRefresh').addEventListener('click', () => loadUsers());
+  document.getElementById('uKeyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.users.page = 1; loadUsers(); } });
+  document.getElementById('uPrev').addEventListener('click', () => { if (state.users.page > 1) { state.users.page -= 1; loadUsers(); } });
+  document.getElementById('uNext').addEventListener('click', () => {
+    if (state.users.page < Math.max(1, Math.ceil(state.users.total / state.users.pageSize))) { state.users.page += 1; loadUsers(); }
+  });
+
+  document.getElementById('btnLogout').addEventListener('click', async () => {
+    try { await fetch('/auth/logout', { method: 'POST', credentials: 'include' }); } catch (_) {}
+    location.href = '/login.html';
+  });
+
+  init();
+</script>
+</body>
+</html>

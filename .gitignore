@@ -17,6 +17,7 @@ env/
 # ===== uv / pip 缓存 =====
 # uv.lock 要提交（锁定版本），别忽略！
 # pyproject.toml 要提交
+.uv-cache/
 
 # ===== 密钥与配置（重要！）=====
 .env

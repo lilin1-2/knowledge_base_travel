@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>历史查询 · 旅游知识库</title>
+  <style>
+    :root{
+      --bg:#f3f5f7; --panel:#fff; --text:#1f2d3d; --muted:#7a869a;
+      --brand:#1aa7ff; --brand2:#5b7cfa; --border:#e6e9ef;
+      --danger:#e74c3c; --ok:#2ecc71;
+      --shadow:0 10px 30px rgba(31,45,61,.10);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,Arial,sans-serif;
+      color:var(--text); min-height:100vh;
+      background:radial-gradient(1100px 560px at 15% 0%,rgba(26,167,255,.14),transparent 60%),
+                 radial-gradient(900px 480px at 90% 10%,rgba(91,124,250,.14),transparent 55%),var(--bg);
+    }
+    a{color:var(--brand2); text-decoration:none}
+    a:hover{text-decoration:underline}
+    .app{max-width:1180px; margin:0 auto; padding:18px}
+    .topbar{
+      display:flex; align-items:center; gap:12px; padding:12px 16px; margin-bottom:14px;
+      background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow);
+      flex-wrap:wrap;
+    }
+    .brand{display:flex; align-items:center; gap:10px; margin-right:8px}
+    .logo{width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,var(--brand),var(--brand2))}
+    .brand strong{font-size:15px}
+    .nav{display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px}
+    .top-actions{margin-left:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .pill{font-size:12px; color:#42526e; padding:5px 10px; border:1px solid var(--border); border-radius:999px; background:#f8fafc}
+    .btn{
+      border:0; background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff;
+      padding:8px 13px; border-radius:9px; font-size:13px; cursor:pointer; font-weight:600;
+    }
+    .btn:disabled{opacity:.55; cursor:not-allowed}
+    .btn.ghost{background:#fff; color:#42526e; border:1px solid var(--border); font-weight:500}
+    .btn.danger{background:#fff; color:var(--danger); border:1px solid #f3c0ba; font-weight:500}
+    .card{background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:16px}
+    .layout{display:grid; grid-template-columns:minmax(0,1fr); gap:14px}
+    .layout.with-detail{grid-template-columns:minmax(0,1fr) minmax(360px,.95fr)}
+    @media (max-width:900px){.layout.with-detail{grid-template-columns:1fr}}
+    .toolbar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px}
+    .toolbar input,.toolbar select{
+      padding:8px 10px; border:1px solid #d8dee8; border-radius:8px; font-size:13px; background:#fff; outline:none;
+    }
+    .toolbar input:focus,.toolbar select:focus{border-color:var(--brand); box-shadow:0 0 0 3px rgba(26,167,255,.12)}
+    .toolbar .spacer{flex:1}
+    .table-wrap{overflow-x:auto}
+    table{width:100%; border-collapse:collapse; font-size:13px}
+    th,td{padding:9px 8px; border-bottom:1px solid #eef1f5; text-align:left; vertical-align:top}
+    th{font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; background:#fafbfd}
+    tr.row{cursor:pointer}
+    tr.row:hover{background:#f4f9ff}
+    tr.row.active{background:#eaf5ff}
+    .title-cell{font-weight:600; max-width:430px; word-break:break-word}
+    .muted{color:var(--muted); font-size:12px}
+    .empty{padding:26px 10px; text-align:center; color:var(--muted); font-size:13px}
+    .error-box{display:none; margin:10px 0; padding:9px 11px; border:1px solid #f5c2bd; background:#fdecea; color:#a3241a; border-radius:9px; font-size:13px; white-space:pre-wrap}
+    .pager{display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:12px; font-size:12px; color:var(--muted)}
+    .detail{display:none; flex-direction:column; min-height:420px; max-height:calc(100vh - 150px); position:sticky; top:14px}
+    .detail.show{display:flex}
+    .detail-head{display:flex; align-items:flex-start; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border)}
+    .detail-head h2{margin:0; font-size:15px}
+    .detail-body{flex:1; overflow:auto; padding:10px 2px; display:flex; flex-direction:column; gap:10px}
+    .msg-item{border:1px solid #e9edf3; border-radius:11px; padding:10px 11px; background:#fff}
+    .msg-item.user{background:#f4f9ff; border-color:#cfe7fb}
+    .msg-meta{display:flex; gap:8px; align-items:center; margin-bottom:6px; font-size:12px; color:var(--muted)}
+    .role-tag{font-size:11px; padding:2px 7px; border-radius:999px; background:#eef3fb; color:#3b5b86; font-weight:600}
+    .msg-item.user .role-tag{background:#dff1ff; color:#14689e}
+    .msg-text{font-size:13px; line-height:1.65; white-space:pre-wrap; word-break:break-word}
+    .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+    .chip{font-size:11px; padding:2px 8px; border-radius:999px; background:#eef6ff; color:#2871a8; border:1px solid #d4e9fb}
+    .sources{margin-top:8px; padding-top:8px; border-top:1px dashed #e3e8f0; font-size:12px; color:#42526e}
+    .sources-title{font-weight:600; margin-bottom:4px; color:var(--muted)}
+    .source-item{margin:3px 0; line-height:1.5; word-break:break-word}
+    .msg-images{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+    .msg-images img{max-width:180px; max-height:140px; border-radius:8px; border:1px solid var(--border); object-fit:cover; background:#f7f9fc}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo"></div>
+        <strong>旅游知识库 · 历史查询</strong>
+      </div>
+      <div class="nav">
+        <a href="/chat.html">返回问答</a>
+        <a href="/history.html">历史查询</a>
+        <a href="/logs.html">日志</a>
+        <a id="adminLink" href="/logs.html?tab=admin" style="display:none">管理后台</a>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="userPill">加载中...</span>
+        <button class="btn ghost" id="btnLogout" type="button">退出登录</button>
+      </div>
+    </div>
+
+    <div class="layout" id="layout">
+      <div class="card">
+        <div class="toolbar">
+          <input id="keywordInput" type="text" placeholder="搜索会话内容（最多 100 字）" maxlength="100" />
+          <select id="scopeSelect" style="display:none" title="数据范围">
+            <option value="all">全部用户</option>
+            <option value="own">仅我的</option>
+          </select>
+          <input id="usernameInput" type="text" placeholder="按用户名筛选" style="display:none" />
+          <button class="btn" id="btnSearch" type="button">搜索</button>
+          <button class="btn ghost" id="btnRefresh" type="button">刷新</button>
+        </div>
+        <div class="error-box" id="listError"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>最近问题 / 会话</th>
+                <th id="thUser" style="display:none">用户</th>
+                <th>消息数</th>
+                <th>最后时间</th>
+              </tr>
+            </thead>
+            <tbody id="sessionBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="emptyState" style="display:none">暂无历史会话</div>
+        <div class="pager">
+          <span id="pageInfo"></span>
+          <button class="btn ghost" id="btnPrev" type="button">上一页</button>
+          <button class="btn ghost" id="btnNext" type="button">下一页</button>
+        </div>
+      </div>
+
+      <div class="card detail" id="detailPanel">
+        <div class="detail-head">
+          <div style="flex:1; min-width:0">
+            <h2 id="detailTitle">会话详情</h2>
+            <div class="muted" id="detailMeta"></div>
+          </div>
+          <button class="btn danger" id="btnDeleteSession" type="button" style="display:none">删除会话</button>
+          <button class="btn ghost" id="btnCloseDetail" type="button">关闭</button>
+        </div>
+        <div class="error-box" id="detailError"></div>
+        <div class="detail-body" id="detailBody"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  'use strict';
+  const layout = document.getElementById('layout');
+  const detailPanel = document.getElementById('detailPanel');
+  const sessionBody = document.getElementById('sessionBody');
+  const emptyState = document.getElementById('emptyState');
+  const listError = document.getElementById('listError');
+  const detailError = document.getElementById('detailError');
+  const detailBody = document.getElementById('detailBody');
+  const detailTitle = document.getElementById('detailTitle');
+  const detailMeta = document.getElementById('detailMeta');
+  const btnDeleteSession = document.getElementById('btnDeleteSession');
+  const scopeSelect = document.getElementById('scopeSelect');
+  const usernameInput = document.getElementById('usernameInput');
+  const thUser = document.getElementById('thUser');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+
+  let currentUser = null;
+  let page = 1;
+  let pageSize = 20;
+  let total = 0;
+  let selectedSessionId = null;
+
+  function isAdmin() { return !!(currentUser && currentUser.role === 'admin'); }
+
+  function goLogin() {
+    location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+  }
+
+  async function apiFetch(url, options = {}) {
+    const res = await fetch(url, { credentials: 'include', ...options });
+    if (res.status === 401) {
+      goLogin();
+      throw new Error('未登录');
+    }
+    return res;
+  }
+
+  async function readError(res, fallback) {
+    let raw = '';
+    try { raw = await res.text(); } catch (_) {}
+    try {
+      const data = JSON.parse(raw);
+      if (typeof data.detail === 'string') return data.detail;
+      if (Array.isArray(data.detail)) {
+        return data.detail.map(x => (x && (x.msg || x.message)) || JSON.stringify(x)).join('；');
+      }
+      if (data.message) return data.message;
+    } catch (_) {}
+    return raw.trim() || fallback || '请求失败';
+  }
+
+  function showError(el, message) {
+    if (!message) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.textContent = message;
+    el.style.display = 'block';
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function formatTime(value) {
+    if (value === null || value === undefined || value === '') return '—';
+    if (typeof value === 'number') {
+      const d = new Date(value * 1000);
+      if (Number.isNaN(d.getTime())) return '—';
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+    return String(value);
+  }
+
+  function roleLabel(role) { return role === 'user' ? '用户' : (role || '—'); }
+
+  async function init() {
+    try {
+      const res = await fetch('/auth/me', { credentials: 'include' });
+      if (!res.ok) {
+        if (res.status === 401) { goLogin(); return; }
+        showError(listError, await readError(res, '无权访问该页面'));
+        return;
+      }
+      const data = await res.json();
+      currentUser = data.user || {};
+      document.getElementById('userPill').textContent =
+        `${currentUser.display_name || currentUser.username}（${currentUser.role === 'admin' ? '管理员' : '普通用户'}）`;
+      if (isAdmin()) {
+        document.getElementById('adminLink').style.display = '';
+        scopeSelect.style.display = '';
+        usernameInput.style.display = '';
+        thUser.style.display = '';
+        scopeSelect.value = 'all';
+      }
+      await loadSessions();
+    } catch (err) {
+      showError(listError, '无法加载页面数据，请稍后重试');
+    }
+  }
+
+  async function loadSessions() {
+    showError(listError, '');
+    const params = new URLSearchParams();
+    params.set('page', String(page));
+    params.set('page_size', String(pageSize));
+    const keyword = document.getElementById('keywordInput').value.trim();
+    if (keyword) params.set('keyword', keyword);
+    if (isAdmin()) {
+      params.set('scope', scopeSelect.value || 'all');
+      const username = usernameInput.value.trim();
+      if (username) params.set('username', username);
+    }
+    try {
+      const res = await apiFetch('/api/history/sessions?' + params.toString());
+      if (!res.ok) {
+        showError(listError, await readError(res, res.status === 403 ? '无权限查看该范围的数据' : '加载会话失败'));
+        return;
+      }
+      const data = await res.json();
+      total = Number(data.total || 0);
+      pageSize = Number(data.page_size || pageSize);
+      page = Number(data.page || page);
+      renderSessions(data.items || []);
+      renderPager();
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(listError, '加载会话失败，请稍后重试');
+    }
+  }
+
+  function renderSessions(items) {
+    sessionBody.innerHTML = '';
+    emptyState.style.display = items.length === 0 ? 'block' : 'none';
+    for (const item of items) {
+      const tr = document.createElement('tr');
+      tr.className = 'row';
+      if (item.session_id === selectedSessionId) tr.className += ' active';
+
+      const titleTd = document.createElement('td');
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'title-cell';
+      titleDiv.textContent = item.last_question || '（无标题）';
+      titleTd.appendChild(titleDiv);
+      const subDiv = document.createElement('div');
+      subDiv.className = 'muted';
+      subDiv.textContent = '会话 ' + (item.session_id || '').slice(0, 18) + (item.last_text ? ' · ' + String(item.last_text).slice(0, 40) : '');
+      titleTd.appendChild(subDiv);
+      tr.appendChild(titleTd);
+
+      if (isAdmin()) {
+        const userTd = document.createElement('td');
+        userTd.textContent = item.username || item.user_id || '—';
+        tr.appendChild(userTd);
+      }
+
+      const countTd = document.createElement('td');
+      countTd.textContent = String(item.message_count ?? 0);
+      tr.appendChild(countTd);
+
+      const timeTd = document.createElement('td');
+      timeTd.textContent = item.last_time || formatTime(item.last_ts);
+      tr.appendChild(timeTd);
+
+      tr.addEventListener('click', () => openSession(item.session_id));
+      sessionBody.appendChild(tr);
+    }
+  }
+
+  function renderPager() {
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    document.getElementById('pageInfo').textContent = `第 ${page} / ${totalPages} 页 · 共 ${total} 条`;
+    btnPrev.disabled = page <= 1;
+    btnNext.disabled = page >= totalPages;
+  }
+
+  async function openSession(sessionId) {
+    if (!sessionId) return;
+    selectedSessionId = sessionId;
+    showError(detailError, '');
+    detailPanel.classList.add('show');
+    layout.classList.add('with-detail');
+    detailTitle.textContent = '会话详情';
+    detailMeta.textContent = '加载中...';
+    detailBody.innerHTML = '';
+    btnDeleteSession.style.display = isAdmin() ? '' : 'none';
+    // 刷新选中行高亮
+    for (const row of sessionBody.querySelectorAll('tr.row')) row.classList.remove('active');
+    try {
+      const res = await apiFetch('/api/history/sessions/' + encodeURIComponent(sessionId));
+      if (!res.ok) {
+        showError(detailError, await readError(res, res.status === 403 ? '无权限查看该会话' : '加载会话详情失败'));
+        detailMeta.textContent = '';
+        return;
+      }
+      const data = await res.json();
+      const session = data.session || {};
+      detailTitle.textContent = '会话详情';
+      detailMeta.textContent =
+        `用户 ${session.username || session.user_id || '—'} · 消息数 ${session.message_count ?? (data.items || []).length}` +
+        (session.last_time ? ` · 最后时间 ${session.last_time}` : '');
+      renderDetailMessages(data.items || []);
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(detailError, '加载会话详情失败，请稍后重试');
+    }
+  }
+
+  function renderDetailMessages(items) {
+    detailBody.innerHTML = '';
+    if (!items.length) {
+      const div = document.createElement('div');
+      div.className = 'empty';
+      div.textContent = '该会话暂无消息';
+      detailBody.appendChild(div);
+      return;
+    }
+    for (const m of items) {
+      const card = document.createElement('div');
+      card.className = 'msg-item ' + (m.role === 'user' ? 'user' : 'bot');
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      const roleTag = document.createElement('span');
+      roleTag.className = 'role-tag';
+      roleTag.textContent = m.role === 'user' ? '用户' : '助手';
+      meta.appendChild(roleTag);
+      const ts = document.createElement('span');
+      ts.textContent = formatTime(m.ts);
+      meta.appendChild(ts);
+      card.appendChild(meta);
+
+      const text = document.createElement('div');
+      text.className = 'msg-text';
+      text.textContent = m.text || '';
+      card.appendChild(text);
+
+      const knowledgeItems = Array.isArray(m.knowledge_items) ? m.knowledge_items : [];
+      if (knowledgeItems.length) {
+        const chips = document.createElement('div');
+        chips.className = 'chips';
+        for (const item of knowledgeItems) {
+          const chip = document.createElement('span');
+          chip.className = 'chip';
+          chip.textContent = '知识项：' + item;
+          chips.appendChild(chip);
+        }
+        card.appendChild(chips);
+      }
+
+      const sources = Array.isArray(m.sources) ? m.sources : [];
+      if (sources.length) {
+        const sourcesBox = document.createElement('div');
+        sourcesBox.className = 'sources';
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'sources-title';
+        titleDiv.textContent = '来源（最多 3 条）';
+        sourcesBox.appendChild(titleDiv);
+        sources.forEach((s, idx) => {
+          const row = document.createElement('div');
+          row.className = 'source-item';
+          const fileTitle = (s && s.file_title) || '';
+          const sectionTitle = (s && s.title) || '';
+          let label = `[${idx + 1}] ${fileTitle}`;
+          if (sectionTitle) label += ' · ' + sectionTitle;
+          if (s && s.score !== null && s.score !== undefined) {
+            const score = Number(s.score);
+            if (!Number.isNaN(score)) label += `（相关度 ${score.toFixed(2)}）`;
+          }
+          row.textContent = label;
+          sourcesBox.appendChild(row);
+        });
+        card.appendChild(sourcesBox);
+      }
+
+      const images = Array.isArray(m.image_urls) ? m.image_urls : [];
+      if (images.length) {
+        const imgBox = document.createElement('div');
+        imgBox.className = 'msg-images';
+        for (const url of images) {
+          if (typeof url !== 'string' || !url) continue;
+          const img = document.createElement('img');
+          img.src = url;
+          img.alt = '回答图片';
+          img.loading = 'lazy';
+          imgBox.appendChild(img);
+        }
+        if (imgBox.children.length) card.appendChild(imgBox);
+      }
+
+      detailBody.appendChild(card);
+    }
+  }
+
+  function closeDetail() {
+    selectedSessionId = null;
+    detailPanel.classList.remove('show');
+    layout.classList.remove('with-detail');
+    detailBody.innerHTML = '';
+    for (const row of sessionBody.querySelectorAll('tr.row')) row.classList.remove('active');
+  }
+
+  document.getElementById('btnSearch').addEventListener('click', () => { page = 1; closeDetail(); loadSessions(); });
+  document.getElementById('btnRefresh').addEventListener('click', () => { closeDetail(); loadSessions(); });
+  document.getElementById('keywordInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { page = 1; closeDetail(); loadSessions(); }
+  });
+  document.getElementById('usernameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { page = 1; closeDetail(); loadSessions(); }
+  });
+  btnPrev.addEventListener('click', () => { if (page > 1) { page -= 1; closeDetail(); loadSessions(); } });
+  btnNext.addEventListener('click', () => {
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (page < totalPages) { page += 1; closeDetail(); loadSessions(); }
+  });
+  document.getElementById('btnCloseDetail').addEventListener('click', closeDetail);
+  document.getElementById('btnLogout').addEventListener('click', async () => {
+    try { await fetch('/auth/logout', { method: 'POST', credentials: 'include' }); } catch (_) {}
+    location.href = '/login.html';
+  });
+  btnDeleteSession.addEventListener('click', async () => {
+    if (!selectedSessionId || !isAdmin()) return;
+    if (!confirm('确认删除该会话的全部消息吗？此操作不可恢复。')) return;
+    try {
+      const res = await apiFetch('/history/' + encodeURIComponent(selectedSessionId), { method: 'DELETE' });
+      if (!res.ok) {
+        showError(detailError, await readError(res, '删除会话失败'));
+        return;
+      }
+      closeDetail();
+      await loadSessions();
+    } catch (err) {
+      if (err && err.message !== '未登录') showError(detailError, '删除会话失败，请稍后重试');
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>

@@ -35,3 +35,7 @@ class QueryGraphState(TypedDict):
     sources: list  # 回答引用的本地来源（最多 3 条）
     knowledge_items: List[str]  # 本轮命中的规范知识项
     error: str  # 可读错误信息
+
+    # 用户归属（用于历史消息按用户隔离）
+    user_id: str
+    username: str

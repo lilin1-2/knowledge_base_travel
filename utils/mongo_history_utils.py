@@ -104,6 +104,8 @@ def save_chat_message(
         image_urls: List[str] = None,
         message_id: str = None,
         sources: List[Dict[str, Any]] = None,
+        user_id: str = "",
+        username: str = "",
 ) -> str:
     """
     写入/更新单条会话记录到MongoDB
@@ -129,6 +131,8 @@ def save_chat_message(
         "item_names": item_names,  # 关联商品名称列表
         "sources": sources or [],  # 助手回答引用的知识库来源
         "image_urls": image_urls,  # 关联图片URL列表
+        "user_id": user_id or "",  # 所属用户ID（用于历史消息隔离）
+        "username": username or "",  # 所属用户名（冗余存储，管理员查询方便）
         "ts": ts  # 时间戳，排序和时间筛选维度
     }
 

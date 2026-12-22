@@ -1,73 +1,117 @@
-"""项目压测剧本（Locust）：模拟用户提问，压 /query 接口的完整处理耗时。
+"""旅游知识库 v1.1 压测脚本（Locust）。
 
-运行（在项目根目录，两个终端）：
-    # 1) 启动被测服务（注意 PYTHONPATH=.，否则 import processor 会报错）
-    PYTHONPATH=. .venv/Scripts/python.exe web/api/query_service.py
+默认每个虚拟用户先用测试账号登录（Cookie 会话），再执行登录后的真实接口：
+- 只读链路压测（推荐生成报告用，不消耗 LLM 额度）：
+    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8001 \
+        --headless -u 3 -r 1 -t 15s --tags health,read \
+        --html docs/perf/locust-report.html
+- 完整问答压测（会真实调用 LLM 并写入该测试账号的历史/查询日志，小并发）：
+    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8001 \
+        --headless -u 2 -r 1 -t 30s --tags health,ask \
+        --html docs/perf/locust-report.html
 
-    # 2) 带界面压测，浏览器打开 http://localhost:8089 填并发用户数和爬坡
-    .venv/Scripts/locust.exe -f practice/locustfile.py --host http://127.0.0.1:8001
+账号通过环境变量传入（默认使用演示测试账号；不存在时请先在登录页注册）：
+    set LOCUST_USERNAME=locust_demo
+    set LOCUST_PASSWORD=locust123456
 
-    # 3) 无界面压测：50 并发、每秒加 5 个、压 2 分钟，导出 CSV 到 reports/
-    mkdir -p reports
-    .venv/Scripts/locust.exe -f practice/locustfile.py --host http://127.0.0.1:8001 \
-        --headless -u 50 -r 5 -t 2m --csv reports/rag
-
-    # 只验证 Locust 可用、不打模型（只请求 /health）：
-    .venv/Scripts/locust.exe -f practice/locustfile.py --host http://127.0.0.1:8001 \
-        --headless -u 5 -r 5 -t 10s --tags health
-
-说明：
-- 问答用 is_stream=false：接口会等完整答案生成后一次性返回，Locust 统计到的耗时
-  才是「一次问答的完整耗时」；网页端实际用的 SSE 流式只是把同一套工作流逐段吐出来。
-- 每次提问用新的 session_id，避免压测请求互相串历史。
-- 会真实调用 LLM 并写入 MongoDB 历史，先用小并发（5~10 用户）试水；
-  压测数据会留在历史记录里，必要时另写脚本清理 locust- 开头的 session。
-- 三个问题取自项目自带示例，能命中知识库并触发完整「改写 → 检索 → 重排 → 生成」流程。
+说明：报告只保存统计结果；不要把 cookie.txt 或真实账号密码写进仓库。
 """
-
+import os
 import uuid
 
 from locust import HttpUser, between, tag, task
 
+
 QUESTIONS = [
-    "HAK 180 烫金机怎么操作？",
-    "迅饶网关这个东东，咋鼓捣上啊？",
-    "老铁，那啥，华为MateBookB5这个东东，咋鼓捣上啊？",
+    "三亚有哪些必去景点？",
+    "从北京到三亚怎么去？",
+    "三亚4日游怎么安排？",
+    "三亚住哪个区域比较方便？",
 ]
+USERNAME = os.getenv("LOCUST_USERNAME", "locust_demo")
+PASSWORD = os.getenv("LOCUST_PASSWORD", "locust123456")
 
 
-class KBUser(HttpUser):
+class TravelKBUser(HttpUser):
     wait_time = between(1, 3)
     host = "http://127.0.0.1:8001"
 
+    def on_start(self):
+        self.login()
+
+    def login(self):
+        with self.client.post(
+            "/auth/login",
+            json={"username": USERNAME, "password": PASSWORD},
+            name="/auth/login [登录]",
+            catch_response=True,
+            timeout=20,
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"登录失败 HTTP {resp.status_code}: {resp.text[:200]}")
+                from locust.exception import StopUser
+                raise StopUser()
+
     @tag("health")
-    @task(1)
+    @task(2)
     def health(self):
         self.client.get("/health", name="/health")
 
-    @tag("ask")
+    @tag("read")
     @task(3)
+    def history_sessions(self):
+        with self.client.get(
+            "/api/history/sessions",
+            params={"page": 1, "page_size": 20},
+            name="/api/history/sessions [我的历史会话]",
+            catch_response=True,
+            timeout=30,
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"HTTP {resp.status_code}")
+            else:
+                body = resp.json()
+                if not isinstance(body, dict) or "items" not in body:
+                    resp.failure("返回结构缺少 items")
+
+    @tag("read")
+    @task(3)
+    def query_logs(self):
+        with self.client.get(
+            "/api/logs/queries",
+            params={"page": 1, "page_size": 20},
+            name="/api/logs/queries [我的查询日志]",
+            catch_response=True,
+            timeout=30,
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"HTTP {resp.status_code}")
+            else:
+                body = resp.json()
+                if not isinstance(body, dict) or "items" not in body:
+                    resp.failure("返回结构缺少 items")
+
+    @tag("ask")
+    @task(1)
     def ask(self):
         session_id = f"locust-{uuid.uuid4().hex[:12]}"
         question = QUESTIONS[uuid.uuid4().int % len(QUESTIONS)]
-
         with self.client.post(
             "/query",
             json={"query": question, "session_id": session_id, "is_stream": False},
-            name="/query [提问]",
+            name="/query [旅游问答]",
             catch_response=True,
             timeout=180,
         ) as resp:
             if resp.status_code != 200:
-                resp.failure(f"HTTP {resp.status_code}")
+                resp.failure(f"HTTP {resp.status_code}: {resp.text[:200]}")
                 return
             try:
                 body = resp.json()
             except Exception:
                 resp.failure("返回的不是 JSON")
                 return
-            if body.get("message") != "处理完成！" or body.get("error"):
-                resp.failure(f"业务失败: {body.get('message')} {body.get('error') or ''}")
-                return
-            if not body.get("answer"):
+            if body.get("error"):
+                resp.failure(f"业务错误: {body.get('error')}")
+            elif not body.get("answer"):
                 resp.failure("answer 为空")

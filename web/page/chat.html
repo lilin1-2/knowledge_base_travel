@@ -271,6 +271,9 @@
       background:#f7f9fc;
       color:#3b4a5a;
     }
+    .top-actions a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;}
+    .pill.user{background:#e8f5e9;color:#1b5e20;}
+    .top-actions{flex-wrap:wrap;gap:6px;}
   </style>
 </head>
 <body>
@@ -284,6 +287,11 @@
         </div>
       </div>
       <div class="top-actions">
+        <span class="pill user" id="userPill" style="display:none;"></span>
+        <a class="btn" href="/history.html" title="我的历史消息">历史</a>
+        <a class="btn" href="/logs.html" title="使用日志">日志</a>
+        <a class="btn" id="adminLink" href="/logs.html?tab=admin" style="display:none;">管理后台</a>
+        <button class="btn" id="btnLogout" title="退出登录">退出</button>
         <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;color:var(--muted);margin-right:10px;">
           <input type="checkbox" id="streamToggle" checked> 流式输出
         </label>
@@ -323,12 +331,33 @@
     const apiPill = document.getElementById('apiPill');
     const btnClear = document.getElementById('btnClear');
     const streamToggle = document.getElementById('streamToggle');
+    const userPill = document.getElementById('userPill');
+    const adminLink = document.getElementById('adminLink');
+    const btnLogout = document.getElementById('btnLogout');
+    let currentUser = null;
 
-    // Session ID Logic
-    let sessionId = localStorage.getItem('kb_session_id');
-    if (!sessionId) {
-      sessionId = 'sess-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem('kb_session_id', sessionId);
+    // Session ID Logic：按用户隔离保存在浏览器 localStorage
+    let sessionId = null;
+    function newSessionId(){
+      return 'sess-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+    function ensureSession(){
+      const key = `kb_session_id_${currentUser ? currentUser.id : 'guest'}`;
+      let sid = localStorage.getItem(key);
+      if (!sid) {
+        sid = newSessionId();
+        localStorage.setItem(key, sid);
+      }
+      sessionId = sid;
+    }
+
+    async function apiFetch(url, options){
+      const res = await fetch(url, Object.assign({credentials:'same-origin'}, options || {}));
+      if (res.status === 401) {
+        location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+        throw new Error('未登录或登录已过期');
+      }
+      return res;
     }
 
     function scrollToBottom(){
@@ -783,7 +812,7 @@
 
     async function loadHistory(){
       try{
-        const res = await fetch(`${API_BASE}/history/${sessionId}`);
+        const res = await apiFetch(`${API_BASE}/history/${sessionId}`);
         if(!res.ok) return;
         const data = await res.json();
         const items = Array.isArray(data.items) ? data.items : [];
@@ -810,7 +839,7 @@
 
     async function submitQuery(text){
       const isStream = streamToggle.checked;
-      const res = await fetch(`${API_BASE}/query`, {
+      const res = await apiFetch(`${API_BASE}/query`, {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
@@ -1021,7 +1050,7 @@
       if(!confirm('确定要清空当前会话的历史记录吗？这将无法恢复。')) return;
 
       try {
-        const res = await fetch(`${API_BASE}/history/${sessionId}`, { method: 'DELETE' });
+        const res = await apiFetch(`${API_BASE}/history/${sessionId}`, { method: 'DELETE' });
         if(!res.ok) {
            throw new Error(`HTTP ${res.status}`);
         }
@@ -1032,8 +1061,8 @@
       }
 
       // 清空成功后切换到新会话，避免旧会话历史影响后续回答
-      sessionId = 'sess-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem('kb_session_id', sessionId);
+      sessionId = newSessionId();
+      localStorage.setItem(`kb_session_id_${currentUser ? currentUser.id : 'guest'}`, sessionId);
 
       // 清空除首条欢迎消息外的内容
       const nodes = Array.from(chatEl.querySelectorAll('.msg'));
@@ -1041,12 +1070,38 @@
       scrollToBottom();
     });
 
-    apiHealth();
-    // setInterval(apiHealth, 5000);
-    console.log('加载当前会话的历史聊天记忆11');
-    loadHistory();
-    console.log('加载当前会话的历史聊天记忆22');
-    setTimeout(() => inputEl.focus(), 200);
+    btnLogout.addEventListener('click', async () => {
+      try{ await fetch(`${API_BASE}/auth/logout`, {method:'POST', credentials:'same-origin'}); }catch(_){}
+      location.href = '/login.html';
+    });
+
+    async function initAuth(){
+      try{
+        const res = await fetch(`${API_BASE}/auth/me`, {credentials:'same-origin'});
+        if(!res.ok){
+          location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+          return false;
+        }
+        const data = await res.json();
+        currentUser = data.user;
+        userPill.textContent = `${currentUser.display_name || currentUser.username} · ${currentUser.role === 'admin' ? '管理员' : '普通用户'}`;
+        userPill.style.display = 'inline-flex';
+        if(currentUser.role === 'admin') adminLink.style.display = 'inline-flex';
+        ensureSession();
+        return true;
+      }catch(_){
+        location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search);
+        return false;
+      }
+    }
+
+    (async () => {
+      const ok = await initAuth();
+      if(!ok) return;
+      apiHealth();
+      await loadHistory();
+      setTimeout(() => inputEl.focus(), 200);
+    })();
   </script>
 </body>
 </html>
