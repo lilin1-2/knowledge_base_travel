@@ -14,8 +14,8 @@ class NodeSearchEmbedding(NodeBase):
     def process(self, state: QueryGraphState) -> QueryGraphState:
         """
         节点逻辑
-        读：rewritten_query（a 节点改写后的书面问句）、item_names（a 节点确认的商品名）
-        干：BGE-M3 稠密+稀疏两路向量 → kb_chunks 混合检索（按 item_name 过滤）
+        读：rewritten_query（a 节点改写后的书面问句）、item_names（a 节点确认的知识项）
+        干：BGE-M3 稠密+稀疏两路向量 → kb_chunks_travel 混合检索（按 item_name 过滤）
         写：embedding_chunks（扁平化的命中列表，给 e 节点做 RRF）
         generate_embeddings：生成稠密向量和稀疏向量，把问题转换成数字
         create_hybrid_search_requests：创建混合检索请求，准备好搜索任务
@@ -24,7 +24,7 @@ class NodeSearchEmbedding(NodeBase):
         print("原始问题向量检索 is running ...")
 
         # 条件
-        #从整个检索图的状态数据 state 中获取商品名称
+        #从整个检索图的状态数据 state 中获取知识项名称
         item_names = state.get("item_names") or []      # 标量过滤条件
         #获取 A 节点改写后的问题
         query = state.get("rewritten_query") or ""      # 搜索问题
@@ -40,7 +40,7 @@ class NodeSearchEmbedding(NodeBase):
         dense_vector = embeddings["dense"][0]
         sparse_vector = embeddings["sparse"][0]
 
-        # 标量过滤：多个商品名之间是"或"关系；没有名字时不过滤（expr=None）
+        # 标量过滤：多个知识项之间是"或"关系；没有名字时不过滤（expr=None）
         # 用 json.dumps 生成 ["a", "b"]，别直接 f"{item_names}"（会拼成 ['a', 'b']）
         expr = (
             f"item_name in {json.dumps(item_names, ensure_ascii=False)}"

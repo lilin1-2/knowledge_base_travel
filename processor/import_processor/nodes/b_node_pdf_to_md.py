@@ -191,8 +191,8 @@ if __name__ == "__main__":
     setup_logging()
 
     init_state = {
-        "pdf_path": r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\室内无线网关的用户手册.pdf",
-        "file_dir": r"D:\尚硅谷\项目\knowledge_base\output",
+        "pdf_path": "data/travel/docs/景点-三亚亲子游景点清单.pdf",
+        "file_dir": "output",
     }
 
     node = NodePDFToMD()

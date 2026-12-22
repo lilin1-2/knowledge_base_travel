@@ -52,8 +52,8 @@ if __name__ == "__main__":
 
     node_entry = NodeEntry()
     cases = [
-        r"D:\尚硅谷\安装包\资料\LangGraph-课件\LangChain vs LangGraph.md",   # 换成你机器上真实存在的 .md
-        r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\hak180产品安全手册.pdf",
+        "data/travel/docs/旅游需求-旅游知识库资料范围说明.md",
+        "data/travel/docs/景点-三亚亲子游景点清单.pdf",
         r"D:\doc\a.txt",                                                    # 不存在的 .txt：先触发“文件不存在”才对
         {},                                                                 # 空 state
     ]
@@ -177,8 +177,8 @@ class NodeEntry(BaseNode):
 
         node_entry = NodeEntry()
         cases = [
-            r"D:\尚硅谷\安装包\资料\LangGraph-课件\LangChain vs LangGraph.md",
-            r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\室内无线网关的用户手册.pdf",
+            "data/travel/docs/旅游需求-旅游知识库资料范围说明.md",
+            "data/travel/docs/景点-三亚亲子游景点清单.pdf",
             r"D:\doc\a.txt",
             {},
         ]
@@ -260,8 +260,8 @@ if __name__ == "__main__":
     node = NodeEntry()
 
     cases = [
-        r"D:\尚硅谷\安装包\资料\LangGraph-课件\LangChain vs LangGraph.md",
-        r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\室内无线网关的用户手册.pdf",
+        "data/travel/docs/旅游需求-旅游知识库资料范围说明.md",
+        "data/travel/docs/景点-三亚亲子游景点清单.pdf",
         r"D:\doc\a.txt",
         {},
     ]

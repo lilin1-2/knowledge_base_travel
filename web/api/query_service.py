@@ -73,7 +73,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PERF_DIR = PROJECT_ROOT / "docs" / "perf"
 
 app = FastAPI(
-    title="掌柜智库-旅游知识库检索api",
+    title="旅游知识库检索API",
     description="旅游知识库检索系统的api接口服务",
 )
 

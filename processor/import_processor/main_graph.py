@@ -94,14 +94,9 @@ class KBImportWorkflow:
 if __name__ == "__main__":
     workflow = KBImportWorkflow()
 
-    # 换成你自己电脑上真实存在的文件路径
-    #init_state = {"import_file_path": r"D:\尚硅谷\安装包\资料\LangGraph-课件\LangChain vs LangGraph.md"}
-    # 想试 pdf 链路就把上面那行注释掉，打开下面这行
-    #init_state = {"import_file_path": r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\室内无线网关的用户手册.pdf"}
-    init_state = {"import_file_path": r"D:\尚硅谷\安装包\资料\掌柜智库课件1015\掌柜智库课件1015\2.资料\04-设备手册汇总\doc\万用表RS-12的使用.pdf"}
-    # init_state = {"import_file_path": r""}
-    # init_state = {"import_file_path": r""}
-    # init_state = {"import_file_path": r""}
+    # 示例路径（相对项目根目录）：md 走 c 节点，pdf 走 b 节点
+    init_state = {"import_file_path": "data/travel/docs/旅游需求-旅游知识库资料范围说明.md"}
+    # init_state = {"import_file_path": "data/travel/docs/景点-三亚亲子游景点清单.pdf"}
     # invoke 方式：跑完只打印最终 state
     for i, event in enumerate(workflow.run(init_state, stream=True)):
         print(f"===== 第 {i} 个 event =====")
