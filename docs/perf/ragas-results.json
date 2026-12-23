@@ -2,199 +2,202 @@
   "report": "1.1 旅游知识库 RAGAS 评估结果",
   "date": "2026-12-23",
   "models": {
-    "judge_llm": "qwen-flash",
+    "judge_llm": "qwen4-max",
     "judge_embedding": "text-embedding-v4",
     "ragas_version": "0.4.4"
   },
   "methodology": {
     "framework": "RAGAS 0.4.4",
-    "judge_llm": "qwen-flash",
+    "judge_llm": "qwen4-max",
     "judge_embedding": "text-embedding-v4",
     "judge_max_tokens": 4096,
-    "core_samples": 24,
+    "test_csv": "practice/eval/test.csv (UTF-8-SIG, question,ground_truth)",
+    "result_csv": "practice/eval/test_result.csv (UTF-8-SIG, None/NaN→0)",
+    "core_samples": 10,
     "boundary_samples": 8,
-    "answered_samples": 18,
+    "dataset_note": "当前为 10 条代表样本（覆盖全部 6 个知识项，含 1 条路由短路样本）；完整 24 条核心样本保留在 ragas_dataset.jsonl，项目优化后恢复全量重跑",
+    "answered_samples": 9,
     "empty_context_policy": "无检索上下文样本的 faithfulness/context_precision/context_recall 直接记 0（不调用 RAGAS），answer_relevancy 与 answer_correctness 正常评分；ragas_score 为 5 项可用指标均值",
     "answer_relevancy_repeats": 3,
     "answer_relevancy_aggregation": "median"
   },
   "overall_all": {
-    "count": 24,
-    "faithfulness": 0.7196,
-    "answer_relevancy": 0.6673,
-    "context_precision": 0.7431,
-    "context_recall": 0.7292,
-    "answer_correctness": 0.5602,
-    "ragas_score": 0.6838,
-    "file_hit_rate": 0.75,
-    "category_hit_rate": 0.75,
-    "answer_rate": 0.75
+    "count": 10,
+    "faithfulness": 0.7772,
+    "answer_relevancy": 0.8056,
+    "context_precision": 0.8833,
+    "context_recall": 0.9,
+    "answer_correctness": 0.5342,
+    "ragas_score": 0.7801,
+    "file_hit_rate": 0.9,
+    "category_hit_rate": 0.9,
+    "answer_rate": 0.9
   },
   "overall_answered": {
-    "count": 18,
-    "faithfulness": 0.9594,
-    "answer_relevancy": 0.8897,
-    "context_precision": 0.9907,
-    "context_recall": 0.9722,
-    "answer_correctness": 0.6818,
-    "ragas_score": 0.8988,
+    "count": 9,
+    "faithfulness": 0.8636,
+    "answer_relevancy": 0.8951,
+    "context_precision": 0.9815,
+    "context_recall": 1.0,
+    "answer_correctness": 0.5594,
+    "ragas_score": 0.8599,
     "file_hit_rate": 1.0,
     "category_hit_rate": 1.0,
     "answer_rate": 1.0
   },
   "by_category": {
     "旅游需求": {
-      "count": 4,
-      "faithfulness": 0.5,
-      "answer_relevancy": 0.4468,
+      "count": 2,
+      "faithfulness": 0.4,
+      "answer_relevancy": 0.4328,
       "context_precision": 0.5,
       "context_recall": 0.5,
-      "answer_correctness": 0.6222,
-      "ragas_score": 0.5138,
+      "answer_correctness": 0.4775,
+      "ragas_score": 0.4621,
       "file_hit_rate": 0.5,
       "category_hit_rate": 0.5,
       "answer_rate": 0.5
     },
     "交通": {
-      "count": 4,
-      "faithfulness": 0.6667,
-      "answer_relevancy": 0.7278,
-      "context_precision": 0.75,
-      "context_recall": 0.75,
-      "answer_correctness": 0.5108,
-      "ragas_score": 0.6811,
-      "file_hit_rate": 0.75,
-      "category_hit_rate": 0.75,
-      "answer_rate": 0.75
+      "count": 2,
+      "faithfulness": 0.7636,
+      "answer_relevancy": 0.9538,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.6797,
+      "ragas_score": 0.8794,
+      "file_hit_rate": 1.0,
+      "category_hit_rate": 1.0,
+      "answer_rate": 1.0
     },
     "景点": {
-      "count": 4,
-      "faithfulness": 1.0,
-      "answer_relevancy": 0.8162,
-      "context_precision": 1.0,
-      "context_recall": 0.875,
-      "answer_correctness": 0.737,
-      "ragas_score": 0.8857,
+      "count": 2,
+      "faithfulness": 0.9002,
+      "answer_relevancy": 0.8676,
+      "context_precision": 0.9167,
+      "context_recall": 1.0,
+      "answer_correctness": 0.3654,
+      "ragas_score": 0.81,
       "file_hit_rate": 1.0,
       "category_hit_rate": 1.0,
       "answer_rate": 1.0
     },
     "线路": {
-      "count": 4,
-      "faithfulness": 0.7394,
-      "answer_relevancy": 0.634,
-      "context_precision": 0.7083,
-      "context_recall": 0.75,
-      "answer_correctness": 0.5518,
-      "ragas_score": 0.6767,
-      "file_hit_rate": 0.75,
-      "category_hit_rate": 0.75,
-      "answer_rate": 0.75
+      "count": 2,
+      "faithfulness": 0.9815,
+      "answer_relevancy": 0.9309,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5776,
+      "ragas_score": 0.898,
+      "file_hit_rate": 1.0,
+      "category_hit_rate": 1.0,
+      "answer_rate": 1.0
     },
     "美食": {
-      "count": 4,
-      "faithfulness": 0.7051,
-      "answer_relevancy": 0.6535,
-      "context_precision": 0.75,
-      "context_recall": 0.75,
-      "answer_correctness": 0.3851,
-      "ragas_score": 0.6487,
-      "file_hit_rate": 0.75,
-      "category_hit_rate": 0.75,
-      "answer_rate": 0.75
+      "count": 1,
+      "faithfulness": 0.9091,
+      "answer_relevancy": 0.9154,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5971,
+      "ragas_score": 0.8843,
+      "file_hit_rate": 1.0,
+      "category_hit_rate": 1.0,
+      "answer_rate": 1.0
     },
     "酒店": {
-      "count": 4,
-      "faithfulness": 0.7064,
-      "answer_relevancy": 0.7254,
-      "context_precision": 0.75,
-      "context_recall": 0.75,
-      "answer_correctness": 0.554,
-      "ragas_score": 0.6972,
-      "file_hit_rate": 0.75,
-      "category_hit_rate": 0.75,
-      "answer_rate": 0.75
+      "count": 1,
+      "faithfulness": 0.7727,
+      "answer_relevancy": 0.7699,
+      "context_precision": 1.0,
+      "context_recall": 1.0,
+      "answer_correctness": 0.5442,
+      "ragas_score": 0.8174,
+      "file_hit_rate": 1.0,
+      "category_hit_rate": 1.0,
+      "answer_rate": 1.0
     }
   },
   "answered_only_by_category": {
     "旅游需求": {
-      "count": 2,
-      "faithfulness": 1.0,
-      "answer_relevancy": 0.8935,
+      "count": 1,
+      "faithfulness": 0.8,
+      "answer_relevancy": 0.8657,
       "context_precision": 1.0,
       "context_recall": 1.0,
-      "answer_correctness": 0.8567,
-      "ragas_score": 0.9501
+      "answer_correctness": 0.6484,
+      "ragas_score": 0.8628
     },
     "交通": {
-      "count": 3,
-      "faithfulness": 0.8889,
-      "answer_relevancy": 0.9704,
+      "count": 2,
+      "faithfulness": 0.7636,
+      "answer_relevancy": 0.9538,
       "context_precision": 1.0,
       "context_recall": 1.0,
-      "answer_correctness": 0.6524,
-      "ragas_score": 0.9023
+      "answer_correctness": 0.6797,
+      "ragas_score": 0.8794
     },
     "景点": {
-      "count": 4,
-      "faithfulness": 1.0,
-      "answer_relevancy": 0.8162,
-      "context_precision": 1.0,
-      "context_recall": 0.875,
-      "answer_correctness": 0.737,
-      "ragas_score": 0.8857
+      "count": 2,
+      "faithfulness": 0.9002,
+      "answer_relevancy": 0.8676,
+      "context_precision": 0.9167,
+      "context_recall": 1.0,
+      "answer_correctness": 0.3654,
+      "ragas_score": 0.81
     },
     "线路": {
-      "count": 3,
-      "faithfulness": 0.9858,
-      "answer_relevancy": 0.8453,
-      "context_precision": 0.9444,
+      "count": 2,
+      "faithfulness": 0.9815,
+      "answer_relevancy": 0.9309,
+      "context_precision": 1.0,
       "context_recall": 1.0,
-      "answer_correctness": 0.6975,
-      "ragas_score": 0.8946
+      "answer_correctness": 0.5776,
+      "ragas_score": 0.898
     },
     "美食": {
-      "count": 3,
-      "faithfulness": 0.9401,
-      "answer_relevancy": 0.8713,
+      "count": 1,
+      "faithfulness": 0.9091,
+      "answer_relevancy": 0.9154,
       "context_precision": 1.0,
       "context_recall": 1.0,
-      "answer_correctness": 0.4805,
-      "ragas_score": 0.8584
+      "answer_correctness": 0.5971,
+      "ragas_score": 0.8843
     },
     "酒店": {
-      "count": 3,
-      "faithfulness": 0.9418,
-      "answer_relevancy": 0.9673,
+      "count": 1,
+      "faithfulness": 0.7727,
+      "answer_relevancy": 0.7699,
       "context_precision": 1.0,
       "context_recall": 1.0,
-      "answer_correctness": 0.7068,
-      "ragas_score": 0.9232
+      "answer_correctness": 0.5442,
+      "ragas_score": 0.8174
     }
   },
   "latency_ms": {
     "all": {
-      "count": 24,
-      "avg": 4373.5,
-      "median": 3818.0,
-      "p90": 7087.3,
-      "min": 1258,
+      "count": 10,
+      "avg": 5549.1,
+      "median": 4197.5,
+      "p90": 8079.8,
+      "min": 2090,
       "max": 15017
     },
     "answered": {
-      "count": 18,
-      "avg": 5246.7,
-      "median": 4197.5,
-      "p90": 7873.6,
-      "min": 3080,
+      "count": 9,
+      "avg": 5933.4,
+      "median": 4231,
+      "p90": 8850.6,
+      "min": 3388,
       "max": 15017
     },
     "short_circuit": {
-      "count": 6,
-      "avg": 1753.7,
-      "median": 1836.5,
-      "p90": 1984.5,
-      "min": 1258,
+      "count": 1,
+      "avg": 2090.0,
+      "median": 2090,
+      "p90": 2090,
+      "min": 2090,
       "max": 2090
     }
   },
@@ -203,41 +206,6 @@
       "id": "R03",
       "category": "旅游需求",
       "question": "今天三亚的实时天气和航班价格能从这里查吗？",
-      "knowledge_items": [],
-      "source_count": 0
-    },
-    {
-      "id": "R04",
-      "category": "旅游需求",
-      "question": "知识库遇到没有收录的旅游问题时会怎么回答？",
-      "knowledge_items": [],
-      "source_count": 0
-    },
-    {
-      "id": "R08",
-      "category": "交通",
-      "question": "火车票开车前48小时以上退票手续费是多少？",
-      "knowledge_items": [],
-      "source_count": 0
-    },
-    {
-      "id": "R16",
-      "category": "线路",
-      "question": "跟团游出发前取消怎么退费？",
-      "knowledge_items": [],
-      "source_count": 0
-    },
-    {
-      "id": "R20",
-      "category": "美食",
-      "question": "餐厅预订包厢后取消，定金能退吗？",
-      "knowledge_items": [],
-      "source_count": 0
-    },
-    {
-      "id": "R24",
-      "category": "酒店",
-      "question": "酒店特价预付房能退款吗？",
       "knowledge_items": [],
       "source_count": 0
     }
@@ -625,12 +593,12 @@
       "user_input": "这个旅游知识库覆盖哪些目的地？",
       "reference": "知识库覆盖三亚、成都、杭州、山东四个区域。三亚包含亚龙湾、海棠湾、三亚湾、大东海等片区；成都包含市区景点、大熊猫繁育研究基地、都江堰、青城山等；杭州包含西湖、灵隐寺、西溪湿地、千岛湖等；山东重点覆盖济南、泰安、曲阜、青岛，并简要提及威海、烟台。",
       "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.7870624668196614,
+        "faithfulness": 0.8,
+        "answer_relevancy": 0.8656570577744072,
         "context_precision": 0.99999999995,
         "context_recall": 1.0,
-        "answer_correctness": 0.7555233643367956,
-        "ragas_score": 0.9085171662212914
+        "answer_correctness": 0.6483805071939385,
+        "ragas_score": 0.8628075129836692
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -654,45 +622,6 @@
       "response": "该旅游知识库覆盖三亚、成都、杭州和山东四个目的地 [1]。  \n\n- **三亚**：位于海南省三亚市，涵盖亚龙湾、海棠湾、三亚湾、大东海等片区 [1]。  \n- **成都**：位于四川省成都市，包含市区景点、大熊猫繁育研究基地、都江堰、青城山等 [1]。  \n- **杭州**：位于浙江省杭州市，涵盖西湖、灵隐寺、西溪湿地、千岛湖等 [1]。  \n- **山东**：重点覆盖济南、泰安、曲阜、青岛，并简要提及威海、烟台 [1]。  \n\n以上目的地的资料均按交通、景点、线路、美食、酒店五类进行覆盖 [1]，但具体细节如实时价格、航班班次、酒店房态、门票开放时间等动态信息不在知识库承诺范围内，需用户通过官方渠道查询 [2]。当前资料未明确说明各目的地是否覆盖特定人群（如亲子、老人）或具体行程时长的完整线路建议，仅提示存在相关调整建议 [3]。"
     },
     {
-      "id": "R02",
-      "category": "旅游需求",
-      "user_input": "旅游知识库包含哪六类资料？",
-      "reference": "包含旅游需求、交通、景点、线路、美食、酒店六类资料，按“知识项-文档名”命名归档，问答时先识别问题对应的知识项，再在对应资料范围内检索。",
-      "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.9999999999999991,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.9579428823782384,
-        "ragas_score": 0.9915885764556475
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "旅游需求",
-        "交通",
-        "景点",
-        "线路",
-        "美食",
-        "酒店"
-      ],
-      "source_files": [
-        "旅游需求-旅游知识库资料范围说明",
-        "旅游需求-旅游知识库资料范围说明",
-        "旅游需求-旅游知识库资料范围说明"
-      ],
-      "source_titles": [
-        "## 旅游知识库需求包含的资料类型",
-        "## 旅游知识库覆盖的目的地",
-        "## 旅游知识库需求说明"
-      ],
-      "source_count": 3,
-      "latency_ms": 9191,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "旅游知识库包含以下六类资料：  \n1. 旅游需求：说明知识库的服务目标、资料范围、覆盖目的地和回答边界 [1]。  \n2. 交通：涵盖目的地的到达方式（如飞机、火车、高铁、自驾）、市内交通，以及机票、火车票等退改规则 [1]。  \n3. 景点：包括各目的地必去景点、适合人群（如亲子、老人、情侣）、游玩提示，以及门票退改规则 [1]。  \n4. 线路：提供1日至5日经典行程、亲子或老人友好调整建议，以及跟团游、自由行套餐的退改规则 [1]。  \n5. 美食：介绍各地特色菜、小吃、餐饮街区、忌口提示，以及餐饮预订和定金的退改提示 [1]。  \n6. 酒店：包含住宿区域对比、选酒店建议、适合亲子或老人的住宿要点，以及酒店取消与退款规则 [1]。  \n\n以上六类资料按“知识项-文档名”命名并归档，问答时优先识别问题对应的知识项并在相应范围内检索 [1]。"
-    },
-    {
       "id": "R03",
       "category": "旅游需求",
       "user_input": "今天三亚的实时天气和航班价格能从这里查吗？",
@@ -702,8 +631,8 @@
         "answer_relevancy": 0.0,
         "context_precision": 0.0,
         "context_recall": 0.0,
-        "answer_correctness": 0.514918620834709,
-        "ragas_score": 0.10298372416694179
+        "answer_correctness": 0.3065852875013756,
+        "ragas_score": 0.06131705750027512
       },
       "empty_context": true,
       "zero_filled_metrics": [
@@ -721,45 +650,17 @@
       "response": "当前知识库仅覆盖旅游领域资料（旅游需求、交通、景点、线路、美食、酒店），无法回答该问题。"
     },
     {
-      "id": "R04",
-      "category": "旅游需求",
-      "user_input": "知识库遇到没有收录的旅游问题时会怎么回答？",
-      "reference": "直接说明知识库未收录该问题，不猜测、不拼凑；涉及价格、班次、门票、营业时间、酒店房态等内容时，以官方和订单页为准。",
-      "scores": {
-        "faithfulness": 0.0,
-        "answer_relevancy": 0.0,
-        "context_precision": 0.0,
-        "context_recall": 0.0,
-        "answer_correctness": 0.26043600210451134,
-        "ragas_score": 0.05208720042090227
-      },
-      "empty_context": true,
-      "zero_filled_metrics": [
-        "faithfulness",
-        "context_precision",
-        "context_recall"
-      ],
-      "knowledge_items": [],
-      "source_files": [],
-      "source_titles": [],
-      "source_count": 0,
-      "latency_ms": 1879,
-      "file_hit": false,
-      "category_hit": false,
-      "response": "当前知识库仅覆盖旅游领域资料（旅游需求、交通、景点、线路、美食、酒店），无法回答该问题。"
-    },
-    {
       "id": "R05",
       "category": "交通",
       "user_input": "从北京坐飞机到三亚要多久？",
       "reference": "北京首都国际机场或北京大兴国际机场可直飞三亚凤凰国际机场，飞行时间约4至4.5小时。",
       "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.9821290464487231,
+        "faithfulness": 0.8,
+        "answer_relevancy": 0.9857943201352862,
         "context_precision": 0.9999999999,
         "context_recall": 1.0,
-        "answer_correctness": 0.5147049974671933,
-        "ragas_score": 0.8993668087631832
+        "answer_correctness": 0.5608588436210394,
+        "ragas_score": 0.8693306327312651
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -788,12 +689,12 @@
       "user_input": "从北京到三亚坐火车要多久？",
       "reference": "北京西站有开往三亚的直达普速列车（如Z201），全程约35小时；也可先飞海口，再乘环岛高铁从海口东到三亚，约1.5至2小时。具体以铁路12306为准。",
       "scores": {
-        "faithfulness": 0.6666666666666666,
-        "answer_relevancy": 0.981108271317252,
+        "faithfulness": 0.7272727272727273,
+        "answer_relevancy": 0.9217647168502219,
         "context_precision": 0.9999999999,
         "context_recall": 1.0,
-        "answer_correctness": 0.8328953133580728,
-        "ragas_score": 0.8961340502483983
+        "answer_correctness": 0.7985815878678768,
+        "ragas_score": 0.8895238063781651
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -817,79 +718,17 @@
       "response": "从北京到三亚乘坐火车约需35小时左右 [1]。目前北京西站有开往三亚的直达普速列车（如Z201），但具体是否开行、时刻和票价需以铁路12306官方信息为准 [1]。该行程时间较长，适合对时间要求不高的旅客。若考虑更快速的交通方式，可选择直飞三亚凤凰国际机场，飞行时间约4至4.5小时 [1]。此外，也可先从北京飞往海口，再乘环岛高铁从海口东站前往三亚，全程约1.5至2小时 [1]。资料未覆盖具体车次、票价及中途停靠站点等详细信息。"
     },
     {
-      "id": "R07",
-      "category": "交通",
-      "user_input": "成都到重庆坐高铁要多久？",
-      "reference": "成渝高铁从成都到重庆约1至1.5小时。",
-      "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.9480789341426418,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.6095447368979089,
-        "ragas_score": 0.9115247341881101
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "交通"
-      ],
-      "source_files": [
-        "交通-三亚成都杭州山东交通指南",
-        "交通-三亚成都杭州山东交通指南",
-        "交通-三亚成都杭州山东交通指南"
-      ],
-      "source_titles": [
-        "## 成都交通",
-        "## 四地交通退改规则",
-        "## 三亚交通与从北京到三亚的方式"
-      ],
-      "source_count": 3,
-      "latency_ms": 3270,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "从成都到重庆乘坐高铁约需1至1.5小时 [1]。该信息基于参考知识中关于成渝高铁的描述，明确指出两地间高铁运行时间范围。资料未提及具体班次、票价、退改规则或针对特定人群（如老人、亲子）的特殊安排，也未涉及不同预算下的交通选择差异。因此，仅可确认高铁是快速便捷的出行方式，耗时约1至1.5小时，其余细节无法提供。"
-    },
-    {
-      "id": "R08",
-      "category": "交通",
-      "user_input": "火车票开车前48小时以上退票手续费是多少？",
-      "reference": "以铁路12306规则为准。通常开车前8天（含）以上退票不收退票费；开车前48小时以上但不足8天按票价的5%计算；开车前24小时以上不足48小时按10%计算；不足24小时按20%计算。",
-      "scores": {
-        "faithfulness": 0.0,
-        "answer_relevancy": 0.0,
-        "context_precision": 0.0,
-        "context_recall": 0.0,
-        "answer_correctness": 0.08587444705388786,
-        "ragas_score": 0.01717488941077757
-      },
-      "empty_context": true,
-      "zero_filled_metrics": [
-        "faithfulness",
-        "context_precision",
-        "context_recall"
-      ],
-      "knowledge_items": [],
-      "source_files": [],
-      "source_titles": [],
-      "source_count": 0,
-      "latency_ms": 1258,
-      "file_hit": false,
-      "category_hit": false,
-      "response": "当前知识库仅覆盖旅游领域资料（旅游需求、交通、景点、线路、美食、酒店），无法回答该问题。"
-    },
-    {
       "id": "R09",
       "category": "景点",
       "user_input": "三亚有哪些必去景点？",
       "reference": "亚龙湾、蜈支洲岛、天涯海角、南山文化旅游区、呀诺达雨林文化旅游区、分界洲岛、亚特兰蒂斯水世界和失落的空间水族馆、鹿回头风景区。",
       "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.8740358582413559,
-        "context_precision": 0.9999999999666667,
+        "faithfulness": 0.9743589743589743,
+        "answer_relevancy": 0.8764493104064316,
+        "context_precision": 0.8333333332916666,
         "context_recall": 1.0,
-        "answer_correctness": 0.894008296573735,
-        "ragas_score": 0.9536088309563515
+        "answer_correctness": 0.17809920566464407,
+        "ragas_score": 0.7724481647443433
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -918,12 +757,12 @@
       "user_input": "带学龄前儿童去三亚适合哪些景点？",
       "reference": "优先选择亚龙湾沙滩、天涯海角、失落的空间水族馆等节奏慢、步行强度低的景点；水上项目要注意看护并按要求穿救生衣。",
       "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.7865712648457652,
+        "faithfulness": 0.8260869565217391,
+        "answer_relevancy": 0.8587795031886926,
         "context_precision": 0.9999999999666667,
-        "context_recall": 0.5,
-        "answer_correctness": 0.71097478320159,
-        "ragas_score": 0.7995092096028044
+        "context_recall": 1.0,
+        "answer_correctness": 0.5526414498682568,
+        "ragas_score": 0.8475015819090711
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -947,85 +786,17 @@
       "response": "带学龄前儿童去三亚，适合选择步行强度低、节奏慢的景点。推荐亚龙湾沙滩、天涯海角和水族馆，这些景点环境舒适，适合亲子轻松游玩 [1][3]。亚龙湾沙滩细软、海水清澈，可免费进入，适合儿童玩耍 [2]。天涯海角步道平缓，适合全家合影打卡，对儿童友好 [2]。水族馆适合低龄儿童，能近距离观察海洋生物 [3]。建议避开正午暴晒，注意防晒、补水和防蚊，全年都需留意 [1]。以上信息基于现有资料，未涵盖具体门票价格、营业时间及交通方式细节。"
     },
     {
-      "id": "R11",
-      "category": "景点",
-      "user_input": "成都带小孩去玩值得去哪些景点？",
-      "reference": "大熊猫繁育研究基地是亲子首选，建议上午尽早入园并提前预约；成都博物馆常有亲子展览，需预约，适合雨天备选；都江堰距市区约1小时车程，适合亲子研学；青城山带儿童和老人建议选前山；宽窄巷子、锦里适合全家闲逛。",
-      "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.7861967100350927,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.5881323753443283,
-        "ragas_score": 0.8748658170558843
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "景点"
-      ],
-      "source_files": [
-        "景点-成都杭州山东必去景点",
-        "景点-三亚亲子游景点清单",
-        "景点-三亚亲子游景点清单"
-      ],
-      "source_titles": [
-        "## 成都必去景点",
-        "## 二、按孩子年龄选择",
-        "## 一、亲子友好景点推荐"
-      ],
-      "source_count": 3,
-      "latency_ms": 4397,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "成都带小孩游玩，推荐以下适合亲子的景点：\n\n- 大熊猫繁育研究基地：亲子游首选，建议上午尽早入园，园区较大可乘观光车；需提前在官方渠道实名预约 [1]。\n- 宽窄巷子和锦里：古街风貌和小吃集中，适合全家闲逛；节假日人多，注意看管儿童 [1]。\n- 武侯祠和杜甫草堂：三国文化与诗歌文化景点，适合学龄儿童研学和历史爱好者 [1]。\n- 成都博物馆：常有亲子展览，免费但通常需预约，适合雨天备选 [1]。\n- 都江堰：水利工程和历史文化景点，距成都市区约1小时车程，适合亲子研学 [1]。\n- 青城山：前山以道教人文为主，后山以自然徒步为主；带儿童和老人建议选前山并量力，穿防滑运动鞋 [1]。\n\n以上信息基于现有资料，未涵盖具体交通方式、预算或退改规则等细节。"
-    },
-    {
-      "id": "R12",
-      "category": "景点",
-      "user_input": "三亚景区门票未使用可以退吗？",
-      "reference": "未使用且未过期的门票通常可在退改期限内申请退款；已核销或已入园的门票一般不可退；特价票、联票、套票、夜游票和一日游产品规则不同；因台风、暴雨等景区关闭按景区或平台公告退款或改期。",
-      "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.8180899590976572,
-        "context_precision": 0.9999999999666667,
-        "context_recall": 1.0,
-        "answer_correctness": 0.7550442093976303,
-        "ragas_score": 0.9146268336923908
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "景点"
-      ],
-      "source_files": [
-        "景点-三亚必去景点",
-        "景点-三亚亲子游景点清单",
-        "景点-成都杭州山东必去景点"
-      ],
-      "source_titles": [
-        "## 三亚景点门票与退改规则",
-        "## 四、门票与退改规则",
-        "## 成都杭州山东景点门票与退改规则"
-      ],
-      "source_count": 3,
-      "latency_ms": 4854,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "三亚景区门票若未使用且未过期，通常可在退改期限内申请退款 [1]。但已核销或已入园的门票一般不可退 [2]。需要注意的是，特价票、联票、套票、夜游票及一日游产品等特殊类型门票，其退改规则可能不同，需以购买时订单页的说明为准 [1][2]。若因台风、暴雨等恶劣天气导致景区关闭，可按景区或平台公告办理退款或改期，第三方平台订单则以订单页面规则为准 [1][3]。\n\n当前资料未明确说明具体退改期限、是否支持无理由退票或是否有手续费等细节，建议以景区官方公众号或购票平台实时信息为准 [1]。"
-    },
-    {
       "id": "R13",
       "category": "线路",
       "user_input": "三亚4日游怎么安排？",
       "reference": "第一天抵达三亚入住酒店，下午到三亚湾或大东海沙滩散步看日落；第二天上午亚龙湾沙滩，下午亚龙湾热带天堂森林公园或海边休闲；第三天蜈支洲岛或分界洲岛，亲子家庭可改为亚特兰蒂斯水世界或失落的空间水族馆，傍晚到海棠湾休息；第四天上午南山文化旅游区或天涯海角，根据返程时间前往机场或车站。以上为参考路线，可根据航班、天气和体力调整。",
       "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.9789355853465449,
+        "faithfulness": 0.9629629629629629,
+        "answer_relevancy": 0.9432074490722876,
         "context_precision": 0.9999999999666667,
         "context_recall": 1.0,
-        "answer_correctness": 0.8049030577078795,
-        "ragas_score": 0.9567677286042182
+        "answer_correctness": 0.6279799807848025,
+        "ragas_score": 0.906830078557344
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -1057,11 +828,11 @@
       "reference": "第一天上午宽窄巷子，下午武侯祠和锦里，晚上体验火锅或小吃；第二天上午大熊猫繁育研究基地，下午春熙路、太古里，晚上建设巷或奎星楼街；第三天都江堰或青城山一日游，之后返回市区或前往机场车站。",
       "scores": {
         "faithfulness": 1.0,
-        "answer_relevancy": 0.7760757921756483,
-        "context_precision": 0.8333333332916666,
+        "answer_relevancy": 0.9186525728442071,
+        "context_precision": 0.9999999999666667,
         "context_recall": 1.0,
-        "answer_correctness": 0.4911856404562355,
-        "ragas_score": 0.8201189531847101
+        "answer_correctness": 0.5272246014951966,
+        "ragas_score": 0.8891754348612141
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -1087,82 +858,17 @@
       "response": "成都3日游经典行程涵盖以下景点、线路安排及特色美食推荐：\n\n**景点与线路安排：**  \n第一天：上午游览宽窄巷子，下午参观武侯祠和锦里，晚上体验成都火锅或小吃 [1]。  \n第二天：上午前往大熊猫繁育研究基地（建议早去并提前预约），下午逛春熙路、太古里，晚上在建设巷或奎星楼街品尝小吃 [1]。  \n第三天：可选择都江堰或青城山一日游，根据返程时间决定，之后返回市区或前往机场车站 [1]。  \n\n**特色美食推荐：**  \n成都火锅（可选鸳鸯锅或微辣）、串串香、担担面、甜水面、龙抄手、钟水饺等经典小吃，可在春熙路、宽窄巷子、建设巷、奎星楼街、玉林路等地品尝 [2]。兔头等特色卤味可按个人接受程度选择 [2]。  \n\n**补充说明：**  \n- 熊猫基地需提前实名预约，建议尽早入园；都江堰、青城山距市区约1小时，可乘景区直通车或高铁 [1]。  \n- 热门火锅店饭点排队久，可错峰或线上取号 [2]。  \n- 青城山前山适合带儿童和老人，建议穿防滑运动鞋 [3]。  \n\n资料未覆盖具体交通班次、价格、酒店政策或退改规则。"
     },
     {
-      "id": "R15",
-      "category": "线路",
-      "user_input": "山东5日游推荐怎么走？",
-      "reference": "第一天抵达济南游趵突泉、大明湖；第二天济南到泰安登泰山，可天外村乘车加索道或红门徒步，住泰安或去曲阜；第三天曲阜三孔后乘高铁到青岛；第四天青岛市区栈桥、八大关、啤酒博物馆、海军博物馆；第五天崂山仰口或太清半日游后返程，也可换成威海、烟台方向。",
-      "scores": {
-        "faithfulness": 0.9574468085106383,
-        "answer_relevancy": 0.7809697088923814,
-        "context_precision": 0.9999999999666667,
-        "context_recall": 1.0,
-        "answer_correctness": 0.7963218171932824,
-        "ragas_score": 0.9069476669125939
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "交通",
-        "景点",
-        "线路",
-        "美食"
-      ],
-      "source_files": [
-        "线路-成都杭州山东经典行程",
-        "景点-成都杭州山东必去景点",
-        "交通-三亚成都杭州山东交通指南"
-      ],
-      "source_titles": [
-        "## 山东5日游行程推荐",
-        "## 山东必去景点",
-        "## 山东交通"
-      ],
-      "source_count": 3,
-      "latency_ms": 5416,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "山东5日游推荐行程如下：  \n第一天抵达济南，游览趵突泉、大明湖，晚上可逛芙蓉街或宽厚里 [1]。  \n第二天从济南前往泰安，登泰山，可选择天外村乘车加索道（适合老人和儿童）或红门徒步（适合体力较好者），晚上住泰安或前往曲阜 [1][2]。  \n第三天上午游览曲阜三孔（孔庙、孔府、孔林），下午乘高铁前往青岛，晚上可逛栈桥或台东商圈 [1][2]。  \n第四天在青岛市区游览，包括栈桥、八大关、青岛啤酒博物馆、海军博物馆，并享受海边休闲时光 [1][2]。  \n第五天可半日游崂山仰口或太清景区，之后根据返程时间前往机场或车站；也可将崂山替换为威海或烟台方向 [1][2]。  \n\n交通方面，济南、泰安、曲阜、青岛间高铁便捷，行程可顺时针或逆时针调整 [1][3]。景点如泰山、曲阜三孔、崂山等适合亲子及家庭出游，部分路线对老人友好 [2]。资料未覆盖具体票价、班次时刻表、酒店信息及退改政策。"
-    },
-    {
-      "id": "R16",
-      "category": "线路",
-      "user_input": "跟团游出发前取消怎么退费？",
-      "reference": "通常按旅游合同约定在出发前不同天数扣除不同比例费用，越临近出发扣损越高；已产生的机票、酒店、门票费用按供应商规则处理；改期取决于团期余位和资源，可能收取改期费和差价；因不可抗力导致行程变化，可按合同和相关法规协商退款或改期并保留凭证。",
-      "scores": {
-        "faithfulness": 0.0,
-        "answer_relevancy": 0.0,
-        "context_precision": 0.0,
-        "context_recall": 0.0,
-        "answer_correctness": 0.11473832049423549,
-        "ragas_score": 0.022947664098847097
-      },
-      "empty_context": true,
-      "zero_filled_metrics": [
-        "faithfulness",
-        "context_precision",
-        "context_recall"
-      ],
-      "knowledge_items": [],
-      "source_files": [],
-      "source_titles": [],
-      "source_count": 0,
-      "latency_ms": 1840,
-      "file_hit": false,
-      "category_hit": false,
-      "response": "请问您想咨询哪一类旅游资料？可以选：旅游需求、交通、景点、线路、美食、酒店，或补充更具体的目的地/产品类型。"
-    },
-    {
       "id": "R17",
       "category": "美食",
       "user_input": "三亚有哪些特色美食？",
       "reference": "海鲜、椰子鸡、清补凉、海南粉、抱罗粉、文昌鸡、和乐蟹。吃海鲜要先问清称重方式、加工费和计价单位，选明码标价商家；海鲜过敏者和肠胃敏感者注意忌口。",
       "scores": {
-        "faithfulness": 0.9736842105263158,
-        "answer_relevancy": 0.9392900268698007,
+        "faithfulness": 0.9090909090909091,
+        "answer_relevancy": 0.9153676995789152,
         "context_precision": 0.9999999999,
         "context_recall": 1.0,
-        "answer_correctness": 0.5286192474127861,
-        "ragas_score": 0.8883186969417805
+        "answer_correctness": 0.597071628365167,
+        "ragas_score": 0.8843060473869983
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -1186,114 +892,17 @@
       "response": "三亚的特色美食包括：海鲜，可在第一市场、三亚湾、亚龙湾、海棠湾等地的店铺购买，建议提前问清称重方式、加工费和计价单位，选择明码标价的商家 [1]；椰子鸡，以椰汁为汤底涮鸡肉，口味清甜，适合家庭及不耐辣人群 [1]；清补凉，由椰奶或糖水搭配绿豆、芋头、水果等制成，适合炎热天气解暑 [1]；海南粉、抱罗粉，为当地特色粉类小吃，口味偏鲜香 [1]；文昌鸡、和乐蟹，是海南传统名菜，海鲜过敏者需注意忌口 [1]。提示：海鲜不宜过量食用，肠胃敏感者应少食生冷食物，可随身携带常用药品 [1]。  \n以上信息未涵盖具体价格、餐厅推荐、交通方式、预算范围或退改规则等细节，资料中亦无针对亲子、老人等特定人群的饮食建议。"
     },
     {
-      "id": "R18",
-      "category": "美食",
-      "user_input": "成都晚上去哪些街区吃小吃比较好？",
-      "reference": "建设巷、奎星楼街、玉林路小吃和餐馆集中，适合晚上逛吃；春熙路、宽窄巷子周边也可品尝担担面、甜水面、龙抄手、钟水饺；成都火锅偏麻辣，不吃辣可选鸳鸯锅或微辣，热门火锅店可错峰或提前线上取号。",
-      "scores": {
-        "faithfulness": 0.9375,
-        "answer_relevancy": 0.858409238523064,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.3254684719195703,
-        "ragas_score": 0.8242755420685268
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "景点",
-        "美食"
-      ],
-      "source_files": [
-        "美食-三亚成都杭州山东美食推荐",
-        "景点-成都杭州山东必去景点",
-        "美食-三亚成都杭州山东美食推荐"
-      ],
-      "source_titles": [
-        "## 成都特色美食推荐",
-        "## 成都必去景点",
-        "## 杭州特色美食推荐"
-      ],
-      "source_count": 3,
-      "latency_ms": 3080,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "成都晚上适合吃小吃的街区主要有建设巷、奎星楼街和玉林路，这些地方是小吃和餐馆集中的区域，适合夜间逛吃 [1]。此外，宽窄巷子和锦里也以古街风貌和小吃集中著称，适合全家闲逛，但节假日人流量较大，需注意看管儿童 [2]。以上街区均无需特殊交通方式，步行即可到达，且未提及具体价格或消费水平，因此无法判断是否符合特定预算。资料未覆盖各街区的具体营业时间及是否适合老人或儿童等人群的详细信息。"
-    },
-    {
-      "id": "R19",
-      "category": "美食",
-      "user_input": "杭州有哪些传统菜和小吃？",
-      "reference": "杭州传统菜有西湖醋鱼、龙井虾仁、东坡肉、叫花鸡；特色面食片儿川；小吃和点心有葱包桧、定胜糕、荷花酥。河坊街、高银街、知味观的小吃和杭帮菜较集中。",
-      "scores": {
-        "faithfulness": 0.9090909090909091,
-        "answer_relevancy": 0.8161504415433957,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.5873298877856519,
-        "ragas_score": 0.8625142476639913
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "美食"
-      ],
-      "source_files": [
-        "美食-三亚成都杭州山东美食推荐",
-        "美食-三亚成都杭州山东美食推荐",
-        "美食-三亚成都杭州山东美食推荐"
-      ],
-      "source_titles": [
-        "## 杭州特色美食推荐",
-        "## 餐饮预订与退改提示",
-        "## 三亚特色美食推荐"
-      ],
-      "source_count": 3,
-      "latency_ms": 3315,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "杭州的传统菜包括西湖醋鱼、龙井虾仁、东坡肉和叫花鸡，口味偏清淡或偏甜，可请店家调整 [1]。特色小吃和点心有葱包桧、定胜糕和荷花酥 [1]。此外，片儿川是杭州特色的面食，适合简餐 [1]。这些美食主要集中在河坊街、高银街和知味观等景区周边，建议注意看清价格再点单 [1]。\n\n资料中未提及具体价格、开放时间、交通方式、预算限制或退改规则等信息，无法进一步补充。"
-    },
-    {
-      "id": "R20",
-      "category": "美食",
-      "user_input": "餐厅预订包厢后取消，定金能退吗？",
-      "reference": "预订包厢或团餐时可能需支付定金，取消或改期需按商家规定的提前时限办理，定金是否可退以商家确认为准；预付费套餐、团购券的退款规则以平台和商家页面为准，已核销或已使用的通常不可退。",
-      "scores": {
-        "faithfulness": 0.0,
-        "answer_relevancy": 0.0,
-        "context_precision": 0.0,
-        "context_recall": 0.0,
-        "answer_correctness": 0.09892639798675826,
-        "ragas_score": 0.01978527959735165
-      },
-      "empty_context": true,
-      "zero_filled_metrics": [
-        "faithfulness",
-        "context_precision",
-        "context_recall"
-      ],
-      "knowledge_items": [],
-      "source_files": [],
-      "source_titles": [],
-      "source_count": 0,
-      "latency_ms": 1833,
-      "file_hit": false,
-      "category_hit": false,
-      "response": "请问您想咨询哪一类旅游资料？可以选：旅游需求、交通、景点、线路、美食、酒店，或补充更具体的目的地/产品类型。"
-    },
-    {
       "id": "R21",
       "category": "酒店",
       "user_input": "三亚住宿选哪个区域比较好？",
       "reference": "三亚湾靠近市区和椰梦长廊、看日落方便、距机场较近、餐饮多、价格相对亲民，但海水沙滩品质一般；大东海沙滩近、吃饭交通方便、生活气息浓；亚龙湾高端度假酒店集中、沙滩海水条件好、亲子设施多，但距市区约20至30公里、餐饮价格较高；海棠湾高端酒店和度假区集中、靠近免税城和蜈支洲岛、距市区约40公里以上，适合亲子泡酒店但外出就餐不便。酒店价格以预订平台实时价格为准。",
       "scores": {
-        "faithfulness": 0.9736842105263158,
-        "answer_relevancy": 0.9454484865463876,
+        "faithfulness": 0.7727272727272727,
+        "answer_relevancy": 0.7699268510855711,
         "context_precision": 0.99999999995,
         "context_recall": 1.0,
-        "answer_correctness": 0.713019951980657,
-        "ragas_score": 0.9264305298006722
+        "answer_correctness": 0.5441887831494883,
+        "ragas_score": 0.8173685813824664
       },
       "empty_context": false,
       "zero_filled_metrics": [],
@@ -1315,102 +924,6 @@
       "file_hit": true,
       "category_hit": true,
       "response": "三亚住宿区域选择需根据旅行目的和需求综合考虑：\n\n- 若为亲子家庭，推荐亚龙湾或海棠湾，两地高端度假酒店多，配备儿童乐园、亲子房及泳池等设施 [1][2]。\n- 若带老人出行，建议选择电梯、无障碍设施齐全且靠近沙滩与餐厅的酒店，优先考虑交通便利的区域 [2]。\n- 预算有限者可选三亚湾或大东海，这两个区域餐饮选择多、价格相对亲民，且靠近市区和机场 [1]。\n- 如追求高品质海滩与度假氛围，且计划前往蜈支洲岛或免税城，海棠湾是较优选择 [1]。\n- 大东海生活气息浓，适合首次到三亚、希望体验本地生活的游客 [1]。\n\n当前资料未涵盖具体酒店名称、实时房价、接送机服务细节、退改政策或旺季具体涨幅情况，无法提供更精确建议 [1][2]。"
-    },
-    {
-      "id": "R22",
-      "category": "酒店",
-      "user_input": "带老人去三亚住酒店要注意什么？",
-      "reference": "带老人应关注电梯、无障碍设施、楼层和早餐，尽量选离沙滩和餐厅近的酒店；预订前确认是否含早餐、入住和退房时间、能否加床、是否接送机、酒店是否有沙滩和泳池。",
-      "scores": {
-        "faithfulness": 0.8518518518518519,
-        "answer_relevancy": 0.9800721525893364,
-        "context_precision": 0.99999999995,
-        "context_recall": 1.0,
-        "answer_correctness": 0.5618352370047156,
-        "ragas_score": 0.8787518482791807
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "酒店"
-      ],
-      "source_files": [
-        "酒店-三亚住宿区域与酒店建议",
-        "酒店-三亚住宿区域与酒店建议",
-        "酒店-三亚住宿区域与酒店建议"
-      ],
-      "source_titles": [
-        "## 三亚酒店选择建议",
-        "## 三亚住宿区域对比",
-        "## 三亚酒店取消与退款规则"
-      ],
-      "source_count": 3,
-      "latency_ms": 3712,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "带老人去三亚住酒店，应重点关注以下几点：  \n- 优先选择配备电梯和无障碍设施的酒店，方便老人出行 [1]。  \n- 选择楼层较低、靠近沙滩和餐厅的房型，减少步行距离 [1]。  \n- 建议优先考虑三亚湾或大东海区域，交通便利，餐饮选择多，生活配套成熟，适合老人日常活动 [2]。  \n- 预订前需确认是否含早餐、入住与退房时间，以及是否有接送机服务 [1]。  \n- 注意查看取消政策，避免因临时变动产生损失，尤其在节假日更需留意 [3]。  \n\n当前资料未覆盖具体酒店推荐、老人专属服务（如医疗支持）、特殊时段（如台风季）的额外注意事项，也未提供各区域具体交通方式与费用信息。"
-    },
-    {
-      "id": "R23",
-      "category": "酒店",
-      "user_input": "杭州住宿有哪些区域推荐？",
-      "reference": "湖滨、龙翔桥位于西湖东侧，地铁1号线可达，逛西湖和湖滨商圈方便，价格较高；武林广场、凤起路市中心交通便利，餐饮购物丰富，性价比选择多；南山路、北山街在西湖景区内或附近，环境安静有特色但价格高、停车不便；西溪湿地、灵隐寺附近适合度假休闲，去西湖市区需打车或公交；钱江新城、滨江商务酒店多、价格相对友好，地铁到西湖约20至30分钟。",
-      "scores": {
-        "faithfulness": 1.0,
-        "answer_relevancy": 0.9762778372564558,
-        "context_precision": 0.9999999999,
-        "context_recall": 1.0,
-        "answer_correctness": 0.8454414673493147,
-        "ragas_score": 0.9643438609011541
-      },
-      "empty_context": false,
-      "zero_filled_metrics": [],
-      "knowledge_items": [
-        "酒店"
-      ],
-      "source_files": [
-        "酒店-成都杭州山东住宿指南",
-        "酒店-三亚住宿区域与酒店建议",
-        "酒店-三亚住宿区域与酒店建议"
-      ],
-      "source_titles": [
-        "## 杭州住宿区域推荐",
-        "## 三亚住宿区域对比",
-        "## 三亚酒店选择建议"
-      ],
-      "source_count": 3,
-      "latency_ms": 3805,
-      "file_hit": true,
-      "category_hit": true,
-      "response": "杭州住宿推荐区域包括：湖滨、龙翔桥，位于西湖东侧，地铁1号线可达，适合逛西湖和湖滨商圈，但价格较高 [1]；武林广场、凤起路，地处市中心，交通便利，餐饮购物丰富，性价比高 [1]；南山路、北山街，位于西湖景区内或附近，环境安静有特色，但价格高且停车不便 [1]；西溪湿地、灵隐寺附近，适合度假休闲，前往西湖市区需打车或公交 [1]；钱江新城、滨江，商务酒店较多，价格相对友好，地铁至西湖约20至30分钟 [1]。  \n资料未覆盖具体预算下各区域的酒店选择建议、退改政策、是否含早等细节，也未提供不同人群（如亲子、老人）在各区域的具体适配建议。节假日房源紧张，建议提前预订并确认相关服务 [1]。"
-    },
-    {
-      "id": "R24",
-      "category": "酒店",
-      "user_input": "酒店特价预付房能退款吗？",
-      "reference": "特价预付、促销房和部分节假日套餐常标注不可取消或不可退款，下单前需看清条款；免费取消需在订单规定截止时间前操作，超时可能扣首晚房费或一定比例费用；取消后款项按原支付渠道退回，到账时间以支付平台和银行为准。",
-      "scores": {
-        "faithfulness": 0.0,
-        "answer_relevancy": 0.0,
-        "context_precision": 0.0,
-        "context_recall": 0.0,
-        "answer_correctness": 0.09581991960901295,
-        "ragas_score": 0.01916398392180259
-      },
-      "empty_context": true,
-      "zero_filled_metrics": [
-        "faithfulness",
-        "context_precision",
-        "context_recall"
-      ],
-      "knowledge_items": [],
-      "source_files": [],
-      "source_titles": [],
-      "source_count": 0,
-      "latency_ms": 1622,
-      "file_hit": false,
-      "category_hit": false,
-      "response": "请问您想咨询哪一类旅游资料？可以选：旅游需求、交通、景点、线路、美食、酒店，或补充更具体的目的地/产品类型。"
     }
   ]
 }

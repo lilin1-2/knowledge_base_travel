@@ -1,4 +1,4 @@
-"""用 RAGAS 0.4.4 对采集结果计算 5 个核心指标并汇总。
+"""用 RAGAS 0.4.4 + 百炼 qwen4-max 对采集结果计算 5 个核心指标并汇总。
 
 运行环境：隔离评估环境 output/ragas-venv（含 ragas 0.4.4、langchain-openai、openai）
 用法：
@@ -7,11 +7,13 @@
 输出：
     output/ragas_scores.jsonl   逐题指标明细（逐题完成即追加，便于断点容错）
     output/ragas_summary.json   汇总指标（整体/有效回答样本/分知识项）
+    practice/eval/test_result.csv  模板格式结果（UTF-8-SIG；None/NaN 指标统一记 0）
 指标：Faithfulness、AnswerRelevancy、ContextPrecision、ContextRecall、AnswerCorrectness
 约定：当检索结果为空（越界/澄清/未命中）时，依赖上下文的 Faithfulness、ContextPrecision、
       ContextRecall 三项按 0 分计入，不调用 RAGAS；AnswerRelevancy、AnswerCorrectness 仍正常评估。
 """
 import asyncio
+import csv
 import json
 import logging
 import math
@@ -42,13 +44,19 @@ COLLECTED = Path(os.getenv("EVAL_COLLECTED", ROOT / "output" / "ragas_collected.
 OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", ROOT / "output"))
 SCORES_OUT = OUT_DIR / "ragas_scores.jsonl"
 SUMMARY_OUT = OUT_DIR / "ragas_summary.json"
+TEST_CSV = Path(os.getenv("EVAL_TEST_CSV", Path(__file__).resolve().parent / "test.csv"))
+RESULT_CSV = Path(os.getenv("EVAL_RESULT_CSV", Path(__file__).resolve().parent / "test_result.csv"))
 METRICS = ["faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness"]
 CONCURRENCY = int(os.getenv("EVAL_CONCURRENCY", "3"))
 AR_RUNS = int(os.getenv("EVAL_AR_RUNS", "3"))
+RESULT_COLUMNS = [
+    "question", "ground_truth", "answer", "contexts",
+    "Faithfulness", "Answer Relevancy", "Answer Correctness", "Context Precision", "Context Recall",
+]
 
 api_key = os.getenv("OPENAI_API_KEY")
 base_url = os.getenv("OPENAI_API_BASE") or os.getenv("OPENAI_BASE_URL")
-llm_model = os.getenv("LLM_DEFAULT_MODEL", "qwen-flash")
+judge_model = os.getenv("EVAL_JUDGE_MODEL", "qwen4-max")
 emb_model = os.getenv("EMBEDDING_MODEL", "text-embedding-v4")
 llm_max_tokens = int(os.getenv("EVAL_LLM_MAX_TOKENS", "4096"))
 if not api_key:
@@ -56,7 +64,7 @@ if not api_key:
 
 sync_client = OpenAI(api_key=api_key, base_url=base_url, timeout=120, max_retries=2)
 async_client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=120, max_retries=2)
-llm = llm_factory(llm_model, client=sync_client, max_tokens=llm_max_tokens)
+llm = llm_factory(judge_model, client=sync_client, max_tokens=llm_max_tokens)
 embeddings = OpenAIEmbeddings(client=async_client, model=emb_model)
 
 faithfulness = Faithfulness(llm=llm)
@@ -66,12 +74,33 @@ context_recall = ContextRecall(llm=llm)
 answer_correctness = AnswerCorrectness(llm=llm, embeddings=embeddings)
 
 
+def norm_score(value):
+    """模板约定：指标为 None / NaN / Inf 时统一记 0。"""
+    if value is None:
+        return 0.0
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    if math.isnan(value) or math.isinf(value):
+        return 0.0
+    return value
+
+
 def load_rows():
     rows = []
     with COLLECTED.open("r", encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 rows.append(json.loads(line))
+    if TEST_CSV.exists():
+        with TEST_CSV.open("r", encoding="utf-8-sig", newline="") as f:
+            questions = [r["question"].strip() for r in csv.DictReader(f) if r.get("question")]
+        by_question = {r["user_input"]: r for r in rows}
+        missing = [q for q in questions if q not in by_question]
+        if missing:
+            raise SystemExit(f"output/ragas_collected.jsonl 缺少 test.csv 中的问题：{missing[:3]}")
+        return [by_question[q] for q in questions]
     return rows
 
 
@@ -146,9 +175,8 @@ async def _score_row_impl(row, sem):
         ctx = [c for c in row.get("retrieved_contexts", []) if c and c.strip()]
         empty_ctx = not ctx
         values, errors = await _run_metrics(row, METRICS)
-        available = [values[m] for m in METRICS if values.get(m) is not None]
         scores = {m: values.get(m) for m in METRICS}
-        scores["ragas_score"] = sum(available) / len(available) if available else None
+        scores["ragas_score"] = sum(norm_score(scores[m]) for m in METRICS) / len(METRICS)
         out = {
             "id": row["id"],
             "category": row["category"],
@@ -186,8 +214,7 @@ async def _rescore_failed(existing, raw_row, sem):
             else:
                 scores[name] = values[name]
                 errs.pop(name, None)
-        available = [scores[m] for m in METRICS if scores.get(m) is not None]
-        scores["ragas_score"] = sum(available) / len(available) if available else None
+        scores["ragas_score"] = sum(norm_score(scores.get(m)) for m in METRICS) / len(METRICS)
         existing["scores"] = scores
         existing["errors"] = errs
         return existing
@@ -212,8 +239,8 @@ def summarize(rows, collected):
     def agg(items):
         out = {"count": len(items)}
         for m in METRICS:
-            out[m] = mean([r["scores"].get(m) for r in items])
-        out["ragas_score"] = mean([r["scores"].get("ragas_score") for r in items])
+            out[m] = mean([norm_score(r["scores"].get(m)) for r in items])
+        out["ragas_score"] = mean([norm_score(r["scores"].get("ragas_score")) for r in items])
         out["file_hit_rate"] = round(sum(1 for r in items if r.get("file_hit")) / len(items), 4) if items else None
         out["category_hit_rate"] = round(sum(1 for r in items if r.get("category_hit")) / len(items), 4) if items else None
         out["answer_rate"] = round(sum(1 for r in items if r.get("source_count", 0) > 0) / len(items), 4) if items else None
@@ -225,7 +252,7 @@ def summarize(rows, collected):
         by_cat[cat] = agg([r for r in rows if r["category"] == cat])
     lat = [r["latency_ms"] for r in rows if r.get("latency_ms")]
     return {
-        "model": {"judge_llm": llm_model, "judge_embedding": emb_model, "ragas_version": "0.4.4"},
+        "model": {"judge_llm": judge_model, "judge_embedding": emb_model, "ragas_version": "0.4.4"},
         "sample_count": len(rows),
         "answered_count": len(answered),
         "overall_all": agg(rows),
@@ -277,9 +304,27 @@ async def main():
     summary = summarize(scored, rows)
     summary["elapsed_seconds"] = round(time.time() - started, 1)
     SUMMARY_OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    collected_by_id = {r["id"]: r for r in rows}
+    with RESULT_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=RESULT_COLUMNS)
+        writer.writeheader()
+        for r in scored:
+            raw = collected_by_id.get(r["id"], {})
+            s = r["scores"]
+            writer.writerow({
+                "question": r["user_input"],
+                "ground_truth": r["reference"],
+                "answer": r["response"],
+                "contexts": json.dumps(raw.get("retrieved_contexts") or [], ensure_ascii=False),
+                "Faithfulness": round(norm_score(s.get("faithfulness")), 4),
+                "Answer Relevancy": round(norm_score(s.get("answer_relevancy")), 4),
+                "Answer Correctness": round(norm_score(s.get("answer_correctness")), 4),
+                "Context Precision": round(norm_score(s.get("context_precision")), 4),
+                "Context Recall": round(norm_score(s.get("context_recall")), 4),
+            })
     print(json.dumps(summary["overall_all"], ensure_ascii=False))
     print(json.dumps(summary["overall_answered"], ensure_ascii=False))
-    print(f"输出：{SCORES_OUT} / {SUMMARY_OUT}")
+    print(f"输出：{SCORES_OUT} / {SUMMARY_OUT} / {RESULT_CSV}")
 
 
 if __name__ == "__main__":

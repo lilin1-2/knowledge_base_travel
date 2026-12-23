@@ -7,6 +7,7 @@
     output/ragas_collected.jsonl   RAGAS 核心样本（含答案、来源、检索上下文）
     output/ragas_boundary.jsonl    边界/多轮用例（澄清、越界、未收录、多轮）
 """
+import csv
 import json
 import os
 import sys
@@ -21,6 +22,7 @@ load_dotenv(ROOT / ".env")
 
 QUERY_BASE = os.getenv("EVAL_QUERY_BASE", "http://127.0.0.1:8001")
 DATASET = Path(__file__).resolve().parent / "ragas_dataset.jsonl"
+TEST_CSV = Path(__file__).resolve().parent / "test.csv"
 OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", ROOT / "output"))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -29,13 +31,34 @@ PASSWORD = os.getenv("EVAL_PASSWORD", os.getenv("ADMIN_PASSWORD", "admin123456")
 
 
 def load_dataset():
+    """核心样本优先取自模板格式的 test.csv（question,ground_truth），其余元数据与边界用例来自 jsonl。"""
     rows = []
     with DATASET.open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
                 rows.append(json.loads(line))
-    return rows
+    core_meta = {r["user_input"]: r for r in rows if r.get("type") == "ragas"}
+    boundary = [r for r in rows if r.get("type") != "ragas"]
+    if not TEST_CSV.exists():
+        return [r for r in rows if r.get("type") == "ragas"] + boundary
+    core = []
+    with TEST_CSV.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or not {"question", "ground_truth"}.issubset(reader.fieldnames):
+            raise SystemExit("test.csv 需包含 question,ground_truth 两列")
+        for line_no, item in enumerate(reader, 2):
+            q = (item.get("question") or "").strip()
+            ref = (item.get("ground_truth") or "").strip()
+            if not q or not ref:
+                continue
+            meta = core_meta.get(q)
+            if meta is None:
+                raise SystemExit(f"test.csv 第 {line_no} 行问题未在 ragas_dataset.jsonl 中找到元数据：{q}")
+            core.append({**meta, "user_input": q, "reference": ref})
+    if not core:
+        raise SystemExit("test.csv 没有有效样本")
+    return core + boundary
 
 
 def login(session):

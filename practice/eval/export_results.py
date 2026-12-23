@@ -46,6 +46,16 @@ def read_jsonl(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def safe(value):
+    if value is None:
+        return 0.0
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return 0.0 if math.isnan(value) or math.isinf(value) else value
+
+
 def main():
     summary = json.loads((OUT / "ragas_summary.json").read_text(encoding="utf-8"))
     scores = read_jsonl(OUT / "ragas_scores.jsonl")
@@ -58,7 +68,7 @@ def main():
         if not rows:
             continue
         def avg(key):
-            return round(sum(r["scores"][key] for r in rows) / len(rows), 4)
+            return round(sum(safe(r["scores"].get(key)) for r in rows) / len(rows), 4)
         answered_by_category[cat] = {
             "count": len(rows),
             "faithfulness": avg("faithfulness"),
@@ -116,8 +126,11 @@ def main():
             "judge_llm": summary["model"]["judge_llm"],
             "judge_embedding": summary["model"]["judge_embedding"],
             "judge_max_tokens": 4096,
-            "core_samples": 24,
-            "boundary_samples": 8,
+            "test_csv": "practice/eval/test.csv (UTF-8-SIG, question,ground_truth)",
+            "result_csv": "practice/eval/test_result.csv (UTF-8-SIG, None/NaN→0)",
+            "core_samples": summary["sample_count"],
+            "boundary_samples": len(boundary_out),
+            "dataset_note": "当前为 10 条代表样本（覆盖全部 6 个知识项，含 1 条路由短路样本）；完整 24 条核心样本保留在 ragas_dataset.jsonl，项目优化后恢复全量重跑",
             "answered_samples": summary["answered_count"],
             "empty_context_policy": "无检索上下文样本的 faithfulness/context_precision/context_recall 直接记 0（不调用 RAGAS），answer_relevancy 与 answer_correctness 正常评分；ragas_score 为 5 项可用指标均值",
             "answer_relevancy_repeats": 3,

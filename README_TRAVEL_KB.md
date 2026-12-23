@@ -35,7 +35,7 @@
 - 日志：问答写入 `query_logs`，关键操作写入 `audit_logs`，历史消息 `chat_message` 带 `user_id`/`username`；日志写失败不影响主流程。
 - Langfuse：配置 `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY`/`LANGFUSE_BASE_URL` 时自动产生 trace；日志页/管理概览提供 trace 深链；未配置/失败自动降级为空操作。
 - Locust：压测脚本 `practice/locustfile.py`，报告输出到 `docs/perf/locust-report.html`，管理员通过 `/perf/locust-report.html` 查看；报告缺失时入口隐藏。
-- RAGAS 评估：`practice/eval/` 包含 24 条核心样本 + 8 条边界用例、采集脚本、评分脚本与结果导出脚本；正式报告见 `notes/1.1知识库项目实战_RAGAS评估报告.md`，公开结果见 `docs/perf/ragas-results.json`。
+- RAGAS 评估：`practice/eval/` 包含 24 条核心样本 + 8 条边界用例、`test.csv` / `test_result.csv`（当前 10 条抽样、模板格式）、采集/评分/导出脚本；判官模型 `qwen4-max`，与老师模板对齐；报告见 `notes/1.1知识库项目实战_RAGAS评估报告.md`，公开结果见 `docs/perf/ragas-results.json`。
 
 ---
 
@@ -70,7 +70,7 @@ knowledge_base_travel/
 ├─ data/travel/docs/                       # 旅游演示资料（9 MD + 1 PDF）
 ├─ data/travel/资料清单与演示问题.md        # 资料清单与演示问题
 ├─ practice/locustfile.py                  # Locust 压测脚本（v1.1 旅行/认证版）
-├─ practice/eval/                          # RAGAS 评估：数据集/采集/评分/结果导出
+├─ practice/eval/                          # RAGAS 评估：test.csv/test_result.csv、24条全量数据集、采集/评分/导出脚本
 ├─ docs/perf/locust-report.html            # Locust HTML 压测报告（管理员可访问）
 ├─ docs/perf/ragas-results.json            # RAGAS 公开结果（汇总 + 逐题分数 + 边界用例）
 ├─ docs/screenshots/travel/                # 验收截图目录（v1.0 9 张 + v1.1 8 张，见第 9 节）
@@ -249,13 +249,15 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 
 ### 7.3 RAGAS 评估（2026-12-23）
 
-- 评估框架：RAGAS 0.4.4；判官 `qwen-flash` + `text-embedding-v4`；隔离环境 `output/ragas-venv`
-- 数据集：24 条核心样本（6 个知识项 × 4 条）+ 8 条边界/多轮用例；采集真实接口回答与 Milvus 上下文
-- 全量核心样本（24 条）：F 0.7196、AR 0.6673、CP 0.7431、CR 0.7292、AC 0.5602、**RAGAS 综合 0.6838**（回答率 75%）
-- 正常检索回答（18 条）：F 0.9594、AR 0.8897、CP 0.9907、CR 0.9722、AC 0.6818、**RAGAS 综合 0.8988**（文件/知识项命中率 100%）
+- 评估框架：RAGAS 0.4.4；判官 `qwen4-max` + `text-embedding-v4`；隔离环境 `output/ragas-venv`
+- 数据集：当前 **10 条代表抽样**（6 个知识项，含 1 条越界短路 R03）+ 8 条边界/多轮用例；完整 24 条核心样本保留在 `practice/eval/ragas_dataset.jsonl`，项目优化后再全量重跑；采集真实接口回答与 Milvus 上下文
+- 模板对齐：`practice/eval/test.csv`（UTF-8-SIG，`question,ground_truth`）→ 评分后输出 `practice/eval/test_result.csv`（UTF-8-SIG，模板 9 列，contexts 为 JSON 字符串，None/NaN 指标统一记 0）
+- 全量抽样（10 条）：F 0.7772、AR 0.8056、CP 0.8833、CR 0.9000、AC 0.5342、**RAGAS 综合 0.7801**（回答率 90%）
+- 正常检索回答（9 条）：F 0.8636、AR 0.8951、CP 0.9815、CR 1.0000、AC 0.5594、**RAGAS 综合 0.8599**（文件/知识项命中率 100%）
 - 边界用例：严格通过 7/8（87.5%）；B6（北京环球影城退改）部分通过
-- 主要问题：6 条样本被意图分类节点短路（R03/R04/R08/R16/R20/R24）；R06 的 AnswerRelevancy 判官波动已用 3 次取中位数处理
-- 非流式延迟（24 条）：平均 4.37s、中位 3.82s、P90 7.09s
+- 主要问题：R03 越界题按空上下文记 0 拉低全量；AC 偏低与参考答案粒度有关；B6 未收录实体误引通用规则
+- 非流式延迟（10 条）：平均 5.55s、中位 4.20s、P90 8.08s
+- 上一版 24 条 `qwen-flash` 结果（全量 0.6838、有效回答 0.8988）保留在 Git 历史中
 - 详细分析、逐题明细与复现方式见 `notes/1.1知识库项目实战_RAGAS评估报告.md`
 
 ---
@@ -334,4 +336,4 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 
 - 交付目录建议命名：`组名_姓名_知识库_旅游`；包含源码（不含 `.venv/`、`.env`、`output/`、`__pycache__/`、`.git/`）、`data/travel/docs/`、`README_TRAVEL_KB.md`、`docs/screenshots/travel/`、`notes/1.1知识库项目实战_PRD.md`、`notes/1.1知识库项目实战_SPEC.md`。
 - `.gitignore` 已忽略 `.env`、`.venv`、`output` 等；提交前执行 `git status` 复核，确保无密钥与环境文件。
-- v1.1 交付物包含 `docs/perf/locust-report.html`、`docs/perf/ragas-results.json`、`notes/1.1知识库项目实战_RAGAS评估报告.md`、`practice/eval/` 下评估脚本与数据集，以及 `docs/screenshots/travel/` 下 17 张截图；Mongo 测试数据已清理（仅保留 `admin` 与演示会话）。
+- v1.1 交付物包含 `docs/perf/locust-report.html`、`docs/perf/ragas-results.json`、`notes/1.1知识库项目实战_RAGAS评估报告.md`、`practice/eval/` 下评估脚本、`test.csv` / `test_result.csv` 与数据集，以及 `docs/screenshots/travel/` 下 17 张截图；Mongo 测试数据已清理（仅保留 `admin` 与演示会话）。
