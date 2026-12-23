@@ -9,7 +9,7 @@ PUB = ROOT / "docs" / "perf" / "ragas-results.json"
 
 CATEGORIES = ["旅游需求", "交通", "景点", "线路", "美食", "酒店"]
 
-# 边界用例的人工判定（按 ragas-report.md 的判定口径）
+# 边界用例的人工判定（按 notes/1.1知识库项目实战_RAGAS评估报告.md 的判定口径）
 BOUNDARY_VERDICT = {
     "B1": ("pass", "返回澄清模板，sources 为空"),
     "B2": ("pass", "澄清后补充“酒店”得到酒店退改回答，来源为酒店资料"),
