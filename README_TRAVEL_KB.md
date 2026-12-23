@@ -4,22 +4,22 @@
 
 本版本与旧“掌柜智库”商品/万用表资料隔离，使用独立的 Milvus collection 与 MongoDB 数据库。
 
-> 文档版本：v1.1（2026-12-22）。在 v1.0 旅游知识库基础上增补方案 B：注册/登录/退出、`user`/`admin` 角色、按用户隔离历史、查询/审计日志、管理员用户管理、Langfuse trace 跳转与 Locust 报告入口（详见下面“用户、权限与可观测”）。
+> 文档版本：v1.2（2026-12-23）。在 v1.1 基础上把导入与问答两个 FastAPI 服务合并为**单个应用（统一端口 8000）**：`web/api/main.py` 装配页面、认证与两个路由模块，首页 `/` 进入问答页，管理员可从问答页顶部进入“资料导入”；Cookie 与页面 API 全部同源。v1.1 账号/权限/日志/可观测功能保持不变。
 
 ---
 
 ## 1. 功能概览
 
-### 导入端（端口 8000）
+### 资料导入（管理员，`/import.html`）
 
 - 支持 `.pdf`、`.md` 上传，前端与后端双重校验；非法类型、空文件在导入页直接提示。
 - PDF 经 MinerU 转为 Markdown；空文本/扫描件/加密或损坏 PDF 会失败并给出可读原因。
 - Markdown 按标题切分（`d_node_document_split`），旅游知识项由文件名前缀 `知识项-文档名` 识别，无法识别时回退 LLM 判定，仍失败则报错。
 - BGE-M3 生成稠密 + 稀疏向量，写入 Milvus `CHUNKS_COLLECTION`（默认 `kb_chunks_travel`）。
 - 导入进度以中文节点名展示：开始上传文件 → 检查文件 →（PDF转Markdown）→ Markdown图片处理 → 文档切分 → 旅游知识项识别 → 向量生成 → 导入向量库。
-- 导入服务提供 `/health`；同名 `file_title` 重传时先删后插，幂等覆盖。
+- 导入与问答由同一个 FastAPI 应用提供（统一端口 8000）；同名 `file_title` 重传时先删后插，幂等覆盖。
 
-### 问答端（端口 8001）
+### 问答端（首页 `/` → `/chat.html`）
 
 - 范围识别（`travel` / `clarify` / `out_of_scope`）与 6 类知识项识别，结果做规范枚举校验；LLM 异常时关键词兜底。
 - 检索时按识别出的知识项过滤（`item_name in [...]`），Milvus 混合检索 + RRF 融合 + 重排，最多取 Top 3 来源。
@@ -31,7 +31,7 @@
 
 - 用户体系：开放注册（默认 `user`）、登录/退出、`/auth/me`；`HttpOnly` Cookie `kb_token`；默认管理员由 `ADMIN_USERNAME`/`ADMIN_PASSWORD` 在首次启动创建（默认 `admin`/`admin123456`，仅用于本地演示，提交前/部署时请修改）。
 - 权限：普通用户只能问答、回看本人历史与本人日志；普通用户上传资料返回 403；管理员可上传资料、查看全部会话与日志、启停用户（不能禁用自己）、查看管理概览。
-- 页面：`login.html`（登录/注册）、`chat.html`（问答+我的历史）、`history.html`（会话历史查询）、`logs.html`（查询日志/审计日志/管理后台）、`import.html`（管理员导入）。
+- 页面（同源 `:8000`）：`/` → `chat.html`（问答首页+我的历史）、`login.html`（登录/注册）、`history.html`（会话历史查询）、`logs.html`（查询日志/审计日志/管理后台）、`import.html`（管理员导入，问答页管理员顶栏有“资料导入”入口）。
 - 日志：问答写入 `query_logs`，关键操作写入 `audit_logs`，历史消息 `chat_message` 带 `user_id`/`username`；日志写失败不影响主流程。
 - Langfuse：配置 `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY`/`LANGFUSE_BASE_URL` 时自动产生 trace；日志页/管理概览提供 trace 深链；未配置/失败自动降级为空操作。
 - Locust：压测脚本 `practice/locustfile.py`，报告输出到 `docs/perf/locust-report.html`，管理员通过 `/perf/locust-report.html` 查看；报告缺失时入口隐藏。
@@ -44,8 +44,9 @@
 ```
 knowledge_base_travel/
 ├─ config/travel_kb_config.py              # 旅游知识项常量、文案、阈值、别名映射
-├─ web/api/import_service.py               # 导入服务（8000）：上传、状态、健康检查、错误脱敏
-├─ web/api/query_service.py                # 问答服务（8001）：问答/流、历史、日志、账号/管理/压测报告路由
+├─ web/api/main.py                         # 统一 FastAPI 入口（:8000）：页面、健康检查、认证初始化、路由装配
+├─ web/api/import_service.py               # 导入路由：上传、任务状态（管理员）
+├─ web/api/query_service.py                # 问答/流、认证、历史、日志、管理、压测报告路由
 ├─ web/page/import.html                    # 导入页（登录/管理员门禁、校验、进度、失败原因）
 ├─ web/page/login.html                     # 登录/注册页（v1.1）
 ├─ web/page/chat.html                      # 问答页（账号、来源卡片、知识项、多轮、流式、清空）
@@ -95,7 +96,7 @@ knowledge_base_travel/
    - BGE-M3 本地模型路径 `BGE_M3_PATH`（需存在）；
    - LLM/嵌入/重排通过 DashScope 兼容接口（`OPENAI_API_BASE`、`OPENAI_API_KEY`、`LLM_DEFAULT_MODEL=qwen-flash` 等），需能访问外网；
    - 联网搜索节点（`d`）已停用，不依赖搜索服务。
-   - **MongoDB 必连**：v1.1 的用户/登录态/历史/日志均在 MongoDB（`MONGO_DB_NAME=kb_travel`），Mongo 不可达时两个服务启动会失败；首次启动自动创建索引与默认管理员。
+   - **MongoDB 必连**：v1.1 的用户/登录态/历史/日志均在 MongoDB（`MONGO_DB_NAME=kb_travel`），Mongo 不可达时服务启动会失败；首次启动自动创建索引与默认管理员。
 4. **`.env` 配置**（本文件不写任何真实密钥）：
    - 必须包含上述连接信息与模型配置；
    - 旅游项目使用独立 collection/DB：`CHUNKS_COLLECTION=kb_chunks_travel`、`MONGO_DB_NAME=kb_travel`；
@@ -106,38 +107,29 @@ knowledge_base_travel/
 
 ## 4. 启动方式（在项目根目录 `knowledge_base_travel` 下执行）
 
-> 必须使用 `python -m` 模块方式启动。直接执行 `python web\api\import_service.py` 会因 `sys.path` 只包含 `web\api` 而报 `ModuleNotFoundError: No module named 'config'` / `'processor'`。
+> 必须使用 `python -m` 模块方式启动。直接执行 `python web\api\main.py` 会因 `sys.path` 只包含 `web\api` 而报 `ModuleNotFoundError: No module named 'config'` / `'processor'`。
 
-### 4.1 启动导入服务（8000）
-
-```bat
-cd /d D:\尚硅谷\项目\knowledge_base_travel
-.venv\Scripts\python.exe -m web.api.import_service
-```
-
-- 导入页：<http://127.0.0.1:8000/import.html>
-- 接口文档：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/health>
-
-### 4.2 启动问答服务（8001）
+### 4.1 启动统一服务（端口 8000）
 
 ```bat
 cd /d D:\尚硅谷\项目\knowledge_base_travel
-.venv\Scripts\python.exe -m web.api.query_service
+.venv\Scripts\python.exe -m web.api.main
 ```
 
-- 问答页：<http://127.0.0.1:8001/chat.html>
-- 接口文档：<http://127.0.0.1:8001/docs>
-- 健康检查：<http://127.0.0.1:8001/health>
+- 首页（问答）：<http://127.0.0.1:8000/> 或 <http://127.0.0.1:8000/chat.html>
+- 登录/注册：<http://127.0.0.1:8000/login.html>
+- 资料导入（仅管理员）：<http://127.0.0.1:8000/import.html>（问答页管理员顶栏也有“资料导入”按钮）
+- 历史查询：<http://127.0.0.1:8000/history.html>；日志/管理后台：<http://127.0.0.1:8000/logs.html>
+- 接口文档：<http://127.0.0.1:8000/docs>；健康检查：<http://127.0.0.1:8000/health>
 
-> 两个服务需在不同终端窗口同时运行；页面内 `API_BASE` 固定为 `http://127.0.0.1:8000` / `8001`，如需改端口请同步修改 `import.html` / `chat.html`。
+> 不再需要分别启动 8000/8001；`web/api/import_service.py`、`web/api/query_service.py` 仅作为路由模块存在，直接运行它们也会启动统一应用（8000）。页面内 API 全部同源相对路径，无跨端口 CORS 问题。
 
-### 4.3 首次登录与账号（v1.1）
+### 4.2 首次登录与账号（v1.1 功能保持不变）
 
-1. 先打开 <http://127.0.0.1:8001/login.html>：普通用户点“注册”创建账号（默认角色 `user`）；管理员用默认 `admin` / `admin123456` 登录（首次启动自动创建；正式演示前请通过 `.env` 的 `ADMIN_USERNAME`/`ADMIN_PASSWORD` 修改）。
-2. 未登录访问 `chat.html`、`history.html`、`logs.html`、`import.html` 会自动跳到登录页；登录后 Cookie 为 `HttpOnly`，退出后失效。
-3. 普通用户：问答、本人历史/日志；管理员：额外可打开 <http://127.0.0.1:8000/import.html> 上传资料，以及 `logs.html` 的“管理”页签（概览、用户管理、Langfuse/Locust 入口）。
-4. 登录 Cookie 以 `127.0.0.1` 为域，两个端口共享；如用 `localhost` 打开页面，请两个服务保持同一主机名。
+1. 打开 <http://127.0.0.1:8000/login.html>：普通用户点“注册”创建账号（默认角色 `user`）；管理员用默认 `admin` / `admin123456` 登录（首次启动自动创建；正式演示前请通过 `.env` 的 `ADMIN_USERNAME`/`ADMIN_PASSWORD` 修改）。
+2. 未登录访问 `chat.html`、`history.html`、`logs.html`、`import.html` 会自动跳到登录页；登录后 Cookie 为 `HttpOnly`，退出后失效。登录后默认进入 `/`（问答页）。
+3. 普通用户：问答、本人历史/日志；管理员：问答页顶栏额外显示“资料导入”和“管理后台”，可上传资料并查看 `logs.html` 的“管理”页签（概览、用户管理、Langfuse/Locust 入口）。
+4. 统一端口下 Cookie 同源共享，不再有双端口主机名一致问题。
 
 ---
 
@@ -145,13 +137,13 @@ cd /d D:\尚硅谷\项目\knowledge_base_travel
 
 ### 5.1 首次导入
 
-1. 启动两个服务，并用管理员账号登录 <http://127.0.0.1:8001/login.html>；
-2. 打开导入页 <http://127.0.0.1:8000/import.html>，将 `data/travel/docs/` 下全部 10 篇资料（9 篇 MD + 1 篇 PDF，覆盖 6 类知识项）一次或逐篇上传；
+1. 启动统一服务，并用管理员账号登录 <http://127.0.0.1:8000/login.html>；
+2. 打开导入页 <http://127.0.0.1:8000/import.html>（或从问答页顶栏“资料导入”进入），将 `data/travel/docs/` 下全部 10 篇资料（9 篇 MD + 1 篇 PDF，覆盖 6 类知识项）一次或逐篇上传；
 3. 观察每个文件状态：`处理中 → 已完成/失败`；成功任务日志应包含“检查文件、Markdown图片处理、文档切分、旅游知识项识别、向量生成、导入向量库”，PDF 另有“PDF转Markdown”；
 4. 也可用 curl（先登录获取 Cookie，再携带 Cookie 上传/查询；普通用户上传会返回 403）：
 
 ```bat
-curl -c cookie.txt -H "Content-Type: application/json" -d "{\"username\":\"admin\",\"password\":\"admin123456\"}" http://127.0.0.1:8001/auth/login
+curl -c cookie.txt -H "Content-Type: application/json" -d "{\"username\":\"admin\",\"password\":\"admin123456\"}" http://127.0.0.1:8000/auth/login
 curl -b cookie.txt -F "files=@data/travel/docs/景点-三亚必去景点.md" http://127.0.0.1:8000/upload
 curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 ```
@@ -161,7 +153,7 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 - 本项目写入 `kb_chunks_travel`，与旧项目的 `kb_chunks` 隔离；历史库为 `kb_travel`。
 - 如果向量库被旧数据污染或需要重建：
   1. 确认 `.env` 中 `CHUNKS_COLLECTION` 为新的 collection 名（例如 `kb_chunks_travel_日期`）；
-  2. 重启两个服务；
+  2. 重启统一服务；
   3. 将 `data/travel/docs/` 全部文件重新上传即可。
 - 同名文档重传会自动覆盖（按 `file_title` 先删后插），无需手动清理。
 - 可在 Milvus 中核对：每篇文档的 `item_name` 均属于 6 个规范名、`file_title` 与 `title` 正确。
@@ -176,25 +168,32 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 
 ## 6. 接口速查
 
-### 导入服务（8000）
+### 统一服务（:8000，除标注外均需登录）
+
+**页面与认证**
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/health` | 健康检查（公开） |
-| GET | `/auth/me` | 当前登录用户 |
-| POST | `/auth/logout` | 退出并清除 Cookie |
-| POST | `/upload` | 上传文件（管理员），返回 `task_ids`、`failed_files`（含原因） |
-| GET | `/status/{task_id}` | 任务状态（管理员），返回 `status`、`done_list`、`running_list`、`error` |
-
-### 问答服务（8001）
-
-| 方法 | 路径 | 说明 |
-| --- | --- | --- |
-| GET | `/health` | 健康检查 |
+| GET | `/` | 跳转首页 `/chat.html` |
+| GET | `/chat.html`、`/login.html`、`/history.html`、`/logs.html`、`/import.html` | 页面入口（`/admin/import` 为 `/import.html` 别名） |
+| GET | `/docs` | Swagger 接口文档（公开） |
 | POST | `/auth/register` | 注册（`username`、`password`，可选 `display_name`；默认 `user`） |
 | POST | `/auth/login` | 登录（成功后设置 `kb_token` Cookie；禁用账号 403） |
 | POST | `/auth/logout` | 退出 |
 | GET | `/auth/me` | 当前用户（`id`、`username`、`role`、`display_name` 等） |
+
+**资料导入（均需管理员）**
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/upload` | 上传文件（管理员），返回 `task_ids`、`failed_files`（含原因） |
+| GET | `/status/{task_id}` | 任务状态（管理员），返回 `status`、`done_list`、`running_list`、`error` |
+
+**问答、历史、日志与管理**
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
 | POST | `/query` | 请求体 `{query, session_id, is_stream}`；非流式直接返回 `answer/sources/knowledge_items/image_urls/error`，流式返回任务受理信息 |
 | GET | `/stream/{session_id}` | SSE 事件流（`progress/delta/final` 等） |
 | GET | `/history/{session_id}` | 返回 `{items:[{role,text,ts,image_urls,sources,knowledge_items}]}` |
@@ -210,7 +209,7 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 
 ---
 
-## 7. 验收结果（2026-12-21 ~ 12-22 实测）
+## 7. 验收结果（2026-12-21 ~ 12-23 实测）
 
 ### 7.1 v1.0 旅游知识库（AC-01 ~ AC-12）
 
@@ -260,6 +259,18 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 - 上一版 24 条 `qwen-flash` 结果（全量 0.6838、有效回答 0.8988）保留在 Git 历史中
 - 详细分析、逐题明细与复现方式见 `notes/1.1知识库项目实战_RAGAS评估报告.md`
 
+### 7.4 v1.2 单服务合并回归（2026-12-23）
+
+| 检查项 | 结果 |
+| --- | --- |
+| 合并前完整接口回归 | ✅ 47/47 通过（即 7.2 节记录，于两服务时期完成） |
+| Python 编译 | ✅ `web/api/main.py`、`import_service.py`、`query_service.py` 均通过 `py_compile` |
+| 路由注册 | ✅ import router 2 条 + query router 16 条；OpenAPI 共 25 条路径；无重复 `method + path` |
+| 单服务回归（mock 外部客户端） | ✅ 17/17 通过：`/health`、`/`→`/chat.html`、5 个页面 200、`/admin/import`→`/import.html`、`/docs`、8 个未登录受保护接口均返回 401 |
+| 前端 JS 语法 | ✅ 5 个页面的 `<script>` 提取后 `node --check` 全部通过 |
+| 登录跳转安全 | ✅ `safeNext` 6 组用例通过（站内相对路径、同源绝对地址放行；`//evil.com`、`/\evil.com`、跨域、空值回退 `/`） |
+| 真实接口复测 | ⏳ 当前环境 Docker daemon 未运行、`192.168.10.100` 的 MongoDB/Milvus/MinIO 不可达，`output/final_e2e.py` 待中间件恢复后补跑 |
+
 ---
 
 ## 8. 演示流程（约 5 分钟）
@@ -285,6 +296,8 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 ## 9. 截图索引
 
 截图目录：`docs/screenshots/travel/`（共 17 张；接口级用例 AC-01/AC-11/AC-12/AC-20 由端到端脚本覆盖）。
+
+> 以下 v1.0/v1.1 截图采集于合并前（8001 问答页、8000 导入页）；合并后统一端口 8000，页面功能与权限保持一致，只是管理员问答页顶栏新增“资料导入”入口。
 
 **v1.0 旅游问答（9 张）**
 
@@ -317,12 +330,12 @@ curl -b cookie.txt http://127.0.0.1:8000/status/<task_id>
 
 ## 10. 常见问题
 
-- **启动报 `ModuleNotFoundError: No module named 'config'` / `'processor'`**：请用 `.venv\Scripts\python.exe -m web.api.import_service` / `-m web.api.query_service`，并确认当前目录为 `knowledge_base_travel`。
-- **问答页提示 API 未连接 / 请求失败**：确认 8001（问答）和 8000（导入）服务均已启动，端口未被占用。
-- **导入任务失败 `PermissionError ... D:\file ... 拒绝访问`**：将 `.env` 中 `DATA_BASED_ROOT_DIR` 临时改为 `./output/uploads`（并创建目录）后重启导入服务。
+- **启动报 `ModuleNotFoundError: No module named 'config'` / `'processor'`**：请用 `.venv\Scripts\python.exe -m web.api.main`，并确认当前目录为 `knowledge_base_travel`。
+- **页面提示 API 未连接 / 请求失败**：确认统一服务（8000 端口）已启动，端口未被占用。
+- **导入任务失败 `PermissionError ... D:\file ... 拒绝访问`**：将 `.env` 中 `DATA_BASED_ROOT_DIR` 临时改为 `./output/uploads`（并创建目录）后重启服务。
 - **PDF 失败**：确认 PDF 可正常打开、非加密/扫描件；MinerU 账号 token 与网络可用。演示时优先保留 MD 版本。
 - **知识项识别失败**：文件命名为 `知识项-文档名`（如 `景点-三亚必去景点.md`），知识项只能是 6 个规范名之一，或保证正文清晰可识别。
-- **MongoDB 连接失败**：确认 VPN/校园网可访问 `MONGO_URL` 对应地址与端口，再启动问答服务。
+- **MongoDB 连接失败**：确认 VPN/校园网可访问 `MONGO_URL` 对应地址与端口，再启动服务。
 - **旧商品内容混入**：确认 `CHUNKS_COLLECTION` 为旅游专用 collection（`kb_chunks_travel`），不要复用旧 `kb_chunks`；必要时新建 collection 并重新导入旅游资料。
 - **接口返回 `知识库暂时不可用`**：检查 Milvus 地址/collection 是否存在并已导入资料、BGE-M3 模型路径是否可读。
 - **流式模式无回答**：确认 `streamToggle` 勾选且浏览器可访问 `/stream/{session_id}`；可先切回非流式排查。

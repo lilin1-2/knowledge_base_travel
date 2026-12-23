@@ -7,10 +7,7 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 import dotenv
-import uvicorn
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Request, Response, UploadFile
-from starlette.middleware.cors import CORSMiddleware
-from starlette.responses import FileResponse, RedirectResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Request, UploadFile
 
 dotenv.load_dotenv()
 
@@ -20,14 +17,8 @@ from processor.import_processor.exceptions import ImportProcessError
 from processor.import_processor.main_graph import KBImportWorkflow
 from utils.auth_utils import (
     add_audit_log,
-    clear_auth_cookie,
     client_ip,
-    ensure_admin_user,
-    get_current_user,
-    get_token_from_request,
-    get_user_optional,
     require_admin,
-    revoke_token,
 )
 from utils.minio_utils import get_minio_client
 from utils.task_utils import (
@@ -49,60 +40,7 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {".pdf", ".md"}
 
-app = FastAPI(
-    title="旅游知识库-导入api",
-    description="旅游知识库导入系统的api接口服务"
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.on_event("startup")
-def _startup():
-    try:
-        ensure_admin_user()
-    except Exception as exc:
-        logger.exception("初始化管理员账号失败: %s", exc)
-        raise
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.get("/import.html")
-async def get_import_page():
-    parent_path = Path(__file__).absolute().parent.parent
-    html_path = parent_path / "page" / "import.html"
-    return FileResponse(html_path)
-
-
-@app.get("/")
-def index():
-    return RedirectResponse(url="/import.html")
-
-
-@app.get("/auth/me")
-def auth_me(current_user: Dict[str, Any] = Depends(get_current_user)):
-    return {"user": current_user}
-
-
-@app.post("/auth/logout")
-def auth_logout(response: Response, request: Request):
-    token = get_token_from_request(request)
-    user = get_user_optional(request)
-    revoke_token(token)
-    clear_auth_cookie(response)
-    if user:
-        add_audit_log(user, "logout", "退出登录", client_ip(request))
-    return {"ok": True}
+router = APIRouter()
 
 
 def _readable_import_error(exc: Exception) -> str:
@@ -116,7 +54,7 @@ def _readable_import_error(exc: Exception) -> str:
     return text or KB_ERROR_TEXT
 
 
-@app.post("/upload", summary="上传旅游知识库文件", description="支持 PDF/Markdown，按“知识项-文档名”命名")
+@router.post("/upload", summary="上传旅游知识库文件", description="支持 PDF/Markdown，按“知识项-文档名”命名")
 async def upload_file(
     bg_task: BackgroundTasks,
     request: Request,
@@ -224,7 +162,7 @@ def run_graph_task(task_id, file_dir, import_file_path):
         update_task_status(task_id, TASK_STATUS_FAILED)
 
 
-@app.get("/status/{task_id}")
+@router.get("/status/{task_id}")
 async def get_status(
     task_id: str,
     current_user: Dict[str, Any] = Depends(require_admin),
@@ -241,4 +179,7 @@ async def get_status(
 
 
 if __name__ == "__main__":
+    import uvicorn
+    from web.api.main import app
+
     uvicorn.run(app, host="127.0.0.1", port=8000)

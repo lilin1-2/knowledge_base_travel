@@ -201,9 +201,9 @@
     <div class="topbar" id="topbar">
         <div class="brand">📄 旅游知识库文件导入</div>
         <div class="nav">
-            <a href="http://127.0.0.1:8001/chat.html">返回问答</a>
-            <a href="http://127.0.0.1:8001/history.html">历史查询</a>
-            <a href="http://127.0.0.1:8001/logs.html?tab=admin">管理后台</a>
+            <a href="/chat.html">返回问答</a>
+            <a href="/history.html">历史查询</a>
+            <a href="/logs.html?tab=admin">管理后台</a>
         </div>
         <div class="top-actions">
             <span class="pill" id="userPill">加载中...</span>
@@ -231,7 +231,7 @@
     <div class="container forbidden-panel" id="forbiddenPanel">
         <h1>仅管理员可导入资料</h1>
         <p>当前账号没有导入权限，请使用管理员账号登录，或返回问答页。</p>
-        <p><a href="http://127.0.0.1:8001/chat.html">返回问答</a></p>
+        <p><a href="/chat.html">返回问答</a></p>
     </div>
 </div>
 
@@ -240,8 +240,8 @@
     const fileInput = document.getElementById('fileInput');
     const fileList = document.getElementById('fileList');
     
-    const API_BASE = 'http://127.0.0.1:8000';
-    const QUERY_BASE = 'http://127.0.0.1:8001';
+    const API_BASE = '';
+    const QUERY_BASE = '';
     const topbar = document.getElementById('topbar');
     const uploadPanel = document.getElementById('uploadPanel');
     const forbiddenPanel = document.getElementById('forbiddenPanel');
@@ -282,7 +282,7 @@
                 forbiddenPanel.style.display = 'block';
             }
         } catch (err) {
-            authError.textContent = '无法确认登录状态，请确认问答服务（:8001）已启动后刷新重试。';
+            authError.textContent = '无法确认登录状态，请确认服务（:8000）已启动后刷新重试。';
             authError.style.display = 'block';
         }
     }

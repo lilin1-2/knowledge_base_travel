@@ -96,23 +96,19 @@
   const registerError = document.getElementById('registerError');
 
   function safeNext(raw) {
-    if (!raw) return '/chat.html';
+    if (!raw) return '/';
     let value = String(raw).trim();
-    if (!value) return '/chat.html';
+    if (!value) return '/';
     if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) {
       return value;
     }
     try {
-      const u = new URL(value);
-      const localHosts = ['127.0.0.1', 'localhost'];
-      if ((u.protocol === 'http:' || u.protocol === 'https:') &&
-          localHosts.includes(u.hostname) &&
-          (u.port === '8000' || u.port === '8001') &&
-          !u.username && !u.password) {
-        return u.href;
+      const u = new URL(value, location.origin);
+      if (u.origin === location.origin) {
+        return u.pathname + u.search + u.hash;
       }
     } catch (_) {}
-    return '/chat.html';
+    return '/';
   }
 
   const nextUrl = safeNext(new URLSearchParams(location.search).get('next'));

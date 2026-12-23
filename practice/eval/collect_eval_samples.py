@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
-QUERY_BASE = os.getenv("EVAL_QUERY_BASE", "http://127.0.0.1:8001")
+QUERY_BASE = os.getenv("EVAL_QUERY_BASE", "http://127.0.0.1:8000")
 DATASET = Path(__file__).resolve().parent / "ragas_dataset.jsonl"
 TEST_CSV = Path(__file__).resolve().parent / "test.csv"
 OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", ROOT / "output"))
@@ -114,7 +114,7 @@ def fetch_contexts(chunk_ids):
 
 def main():
     if not (QUERY_BASE and requests.get(f"{QUERY_BASE}/health", timeout=10).status_code == 200):
-        raise SystemExit("问答服务不可用，请先启动 web.api.query_service")
+            raise SystemExit("服务不可用，请先启动 python -m web.api.main")
     rows = load_dataset()
     session = requests.Session()
     user = login(session)

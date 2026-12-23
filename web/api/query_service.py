@@ -5,11 +5,9 @@ from pathlib import Path
 from typing import Any, Dict
 
 import dotenv
-import uvicorn
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
-from starlette.middleware.cors import CORSMiddleware
-from starlette.responses import FileResponse, RedirectResponse, StreamingResponse
+from starlette.responses import StreamingResponse
 
 dotenv.load_dotenv()
 
@@ -29,7 +27,6 @@ from utils.auth_utils import (  # noqa: E402
     can_access_session,
     clear_auth_cookie,
     client_ip,
-    ensure_admin_user,
     fmt_ts,
     get_admin_overview,
     get_current_user,
@@ -72,27 +69,7 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PERF_DIR = PROJECT_ROOT / "docs" / "perf"
 
-app = FastAPI(
-    title="旅游知识库检索API",
-    description="旅游知识库检索系统的api接口服务",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.on_event("startup")
-def _startup():
-    try:
-        ensure_admin_user()
-    except Exception as exc:
-        logger.exception("初始化管理员账号失败: %s", exc)
-        raise
+router = APIRouter()
 
 
 def _readable_error(e: Exception) -> str:
@@ -121,43 +98,6 @@ def _classify_scope(answer: str, sources: list, knowledge_items: list) -> str:
     return "unknown"
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.get("/")
-def index():
-    return RedirectResponse(url="/chat.html")
-
-
-def _serve_page(filename: str):
-    html_path = PROJECT_ROOT / "web" / "page" / filename
-    if not html_path.is_file():
-        raise HTTPException(status_code=404, detail="页面不存在")
-    return FileResponse(html_path)
-
-
-@app.get("/chat.html")
-async def get_chat_page():
-    return _serve_page("chat.html")
-
-
-@app.get("/login.html")
-async def get_login_page():
-    return _serve_page("login.html")
-
-
-@app.get("/history.html")
-async def get_history_page():
-    return _serve_page("history.html")
-
-
-@app.get("/logs.html")
-async def get_logs_page():
-    return _serve_page("logs.html")
-
-
 class AuthRequest(BaseModel):
     username: str
     password: str
@@ -171,7 +111,7 @@ class UserStatusRequest(BaseModel):
     status: str
 
 
-@app.post("/auth/register")
+@router.post("/auth/register")
 def auth_register(req: RegisterRequest, response: Response, request: Request):
     user, err = register_user(req.username, req.password, req.display_name)
     if err:
@@ -182,7 +122,7 @@ def auth_register(req: RegisterRequest, response: Response, request: Request):
     return {"user": user, "message": "注册成功"}
 
 
-@app.post("/auth/login")
+@router.post("/auth/login")
 def auth_login(req: AuthRequest, response: Response, request: Request):
     user, err = authenticate_user(req.username, req.password)
     if err:
@@ -201,7 +141,7 @@ def auth_login(req: AuthRequest, response: Response, request: Request):
     return {"user": user, "message": "登录成功"}
 
 
-@app.post("/auth/logout")
+@router.post("/auth/logout")
 def auth_logout(response: Response, request: Request):
     token = get_token_from_request(request)
     user = get_user_optional(request)
@@ -212,12 +152,12 @@ def auth_logout(response: Response, request: Request):
     return {"ok": True}
 
 
-@app.get("/auth/me")
+@router.get("/auth/me")
 def auth_me(current_user: Dict[str, Any] = Depends(get_current_user)):
     return {"user": current_user}
 
 
-@app.get("/history/{session_id}")
+@router.get("/history/{session_id}")
 def get_history(session_id: str, current_user: Dict[str, Any] = Depends(get_current_user)):
     if not can_access_session(session_id, current_user):
         raise HTTPException(status_code=403, detail="无权查看该会话历史")
@@ -236,7 +176,7 @@ def get_history(session_id: str, current_user: Dict[str, Any] = Depends(get_curr
     return {"items": items}
 
 
-@app.delete("/history/{session_id}")
+@router.delete("/history/{session_id}")
 def clear_chat_history(
     session_id: str,
     request: Request,
@@ -254,7 +194,7 @@ def clear_chat_history(
     return {"ok": True}
 
 
-@app.get("/api/history/sessions")
+@router.get("/api/history/sessions")
 def api_history_sessions(
     scope: str = "own",
     username: str = "",
@@ -266,7 +206,7 @@ def api_history_sessions(
     return list_history_sessions(current_user, scope, username, keyword, page, page_size)
 
 
-@app.get("/api/history/sessions/{session_id}")
+@router.get("/api/history/sessions/{session_id}")
 def api_history_session_detail(
     session_id: str,
     current_user: Dict[str, Any] = Depends(get_current_user),
@@ -308,7 +248,7 @@ def api_history_session_detail(
     }
 
 
-@app.get("/api/logs/queries")
+@router.get("/api/logs/queries")
 def api_query_logs(
     scope: str = "",
     username: str = "",
@@ -321,7 +261,7 @@ def api_query_logs(
     return list_query_logs(current_user, scope, username, status, keyword, page, page_size)
 
 
-@app.get("/api/logs/audit")
+@router.get("/api/logs/audit")
 def api_audit_logs(
     scope: str = "",
     username: str = "",
@@ -334,7 +274,7 @@ def api_audit_logs(
     return list_audit_logs(current_user, scope, username, action, keyword, page, page_size)
 
 
-@app.get("/api/admin/overview")
+@router.get("/api/admin/overview")
 def api_admin_overview(
     current_user: Dict[str, Any] = Depends(require_admin),
 ):
@@ -345,7 +285,7 @@ def api_admin_overview(
     return overview
 
 
-@app.get("/api/admin/users")
+@router.get("/api/admin/users")
 def api_admin_users(
     keyword: str = "",
     status: str = "",
@@ -356,7 +296,7 @@ def api_admin_users(
     return list_users(keyword, status, page, page_size)
 
 
-@app.patch("/api/admin/users/{user_id}/status")
+@router.patch("/api/admin/users/{user_id}/status")
 def api_admin_set_user_status(
     user_id: str,
     req: UserStatusRequest,
@@ -378,7 +318,7 @@ def api_admin_set_user_status(
     return {"user": user}
 
 
-@app.get("/perf/{filename:path}")
+@router.get("/perf/{filename:path}")
 def get_perf_report(
     filename: str,
     current_user: Dict[str, Any] = Depends(require_admin),
@@ -408,7 +348,7 @@ def _ensure_session_access(session_id: str, current_user: Dict[str, Any]) -> Non
         raise HTTPException(status_code=403, detail="无权访问该会话")
 
 
-@app.post("/query")
+@router.post("/query")
 async def query(
     queryRequest: QueryRequest,
     bg_task: BackgroundTasks,
@@ -575,7 +515,7 @@ def run_query_graph(session_id, query, is_stream, user_id="", username=""):
         flush_langfuse()
 
 
-@app.get("/stream/{session_id}")
+@router.get("/stream/{session_id}")
 async def get_stream(
     session_id: str,
     request: Request,
@@ -595,4 +535,7 @@ async def get_stream(
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8001)
+    import uvicorn
+    from web.api.main import app
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)
