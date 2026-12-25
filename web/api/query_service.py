@@ -5,19 +5,24 @@ from pathlib import Path
 from typing import Any, Dict
 
 import dotenv
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+import uvicorn
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
-from starlette.responses import StreamingResponse
+from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import FileResponse, RedirectResponse, StreamingResponse
 
 dotenv.load_dotenv()
 
 from config.travel_kb_config import (  # noqa: E402
+    AMBIGUOUS_CLARIFY_MARKER,
     CLARIFY_TEXT,
     KB_ERROR_TEXT,
     LLM_ERROR_TEXT,
     LLMServiceError,
     NOT_FOUND_TEXT,
     OUT_OF_SCOPE_TEXT,
+    REALTIME_NOT_SUPPORTED_TEXT,
+    REFUND_CLARIFY_TEXT,
 )
 from processor.query_processor.main_graph import KBQueryWorkflow  # noqa: E402
 from utils.auth_utils import (  # noqa: E402
@@ -27,6 +32,7 @@ from utils.auth_utils import (  # noqa: E402
     can_access_session,
     clear_auth_cookie,
     client_ip,
+    ensure_admin_user,
     fmt_ts,
     get_admin_overview,
     get_current_user,
@@ -69,7 +75,27 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PERF_DIR = PROJECT_ROOT / "docs" / "perf"
 
-router = APIRouter()
+app = FastAPI(
+    title="旅游知识库检索API",
+    description="旅游知识库检索系统的api接口服务",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+def _startup():
+    try:
+        ensure_admin_user()
+    except Exception as exc:
+        logger.exception("初始化管理员账号失败: %s", exc)
+        raise
 
 
 def _readable_error(e: Exception) -> str:
@@ -83,9 +109,11 @@ def _readable_error(e: Exception) -> str:
 
 def _classify_scope(answer: str, sources: list, knowledge_items: list) -> str:
     answer = (answer or "").strip()
-    if answer == OUT_OF_SCOPE_TEXT:
+    if answer == OUT_OF_SCOPE_TEXT or answer == REALTIME_NOT_SUPPORTED_TEXT:
         return "out_of_scope"
-    if answer == CLARIFY_TEXT:
+    if answer == CLARIFY_TEXT or answer == REFUND_CLARIFY_TEXT:
+        return "clarify"
+    if answer.startswith(AMBIGUOUS_CLARIFY_MARKER):
         return "clarify"
     if answer == NOT_FOUND_TEXT:
         return "not_found"
@@ -96,6 +124,43 @@ def _classify_scope(answer: str, sources: list, knowledge_items: list) -> str:
     if sources:
         return "travel"
     return "unknown"
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/")
+def index():
+    return RedirectResponse(url="/chat.html")
+
+
+def _serve_page(filename: str):
+    html_path = PROJECT_ROOT / "web" / "page" / filename
+    if not html_path.is_file():
+        raise HTTPException(status_code=404, detail="页面不存在")
+    return FileResponse(html_path)
+
+
+@app.get("/chat.html")
+async def get_chat_page():
+    return _serve_page("chat.html")
+
+
+@app.get("/login.html")
+async def get_login_page():
+    return _serve_page("login.html")
+
+
+@app.get("/history.html")
+async def get_history_page():
+    return _serve_page("history.html")
+
+
+@app.get("/logs.html")
+async def get_logs_page():
+    return _serve_page("logs.html")
 
 
 class AuthRequest(BaseModel):
@@ -111,7 +176,7 @@ class UserStatusRequest(BaseModel):
     status: str
 
 
-@router.post("/auth/register")
+@app.post("/auth/register")
 def auth_register(req: RegisterRequest, response: Response, request: Request):
     user, err = register_user(req.username, req.password, req.display_name)
     if err:
@@ -122,7 +187,7 @@ def auth_register(req: RegisterRequest, response: Response, request: Request):
     return {"user": user, "message": "注册成功"}
 
 
-@router.post("/auth/login")
+@app.post("/auth/login")
 def auth_login(req: AuthRequest, response: Response, request: Request):
     user, err = authenticate_user(req.username, req.password)
     if err:
@@ -141,7 +206,7 @@ def auth_login(req: AuthRequest, response: Response, request: Request):
     return {"user": user, "message": "登录成功"}
 
 
-@router.post("/auth/logout")
+@app.post("/auth/logout")
 def auth_logout(response: Response, request: Request):
     token = get_token_from_request(request)
     user = get_user_optional(request)
@@ -152,12 +217,12 @@ def auth_logout(response: Response, request: Request):
     return {"ok": True}
 
 
-@router.get("/auth/me")
+@app.get("/auth/me")
 def auth_me(current_user: Dict[str, Any] = Depends(get_current_user)):
     return {"user": current_user}
 
 
-@router.get("/history/{session_id}")
+@app.get("/history/{session_id}")
 def get_history(session_id: str, current_user: Dict[str, Any] = Depends(get_current_user)):
     if not can_access_session(session_id, current_user):
         raise HTTPException(status_code=403, detail="无权查看该会话历史")
@@ -176,7 +241,7 @@ def get_history(session_id: str, current_user: Dict[str, Any] = Depends(get_curr
     return {"items": items}
 
 
-@router.delete("/history/{session_id}")
+@app.delete("/history/{session_id}")
 def clear_chat_history(
     session_id: str,
     request: Request,
@@ -194,7 +259,7 @@ def clear_chat_history(
     return {"ok": True}
 
 
-@router.get("/api/history/sessions")
+@app.get("/api/history/sessions")
 def api_history_sessions(
     scope: str = "own",
     username: str = "",
@@ -206,7 +271,7 @@ def api_history_sessions(
     return list_history_sessions(current_user, scope, username, keyword, page, page_size)
 
 
-@router.get("/api/history/sessions/{session_id}")
+@app.get("/api/history/sessions/{session_id}")
 def api_history_session_detail(
     session_id: str,
     current_user: Dict[str, Any] = Depends(get_current_user),
@@ -248,7 +313,7 @@ def api_history_session_detail(
     }
 
 
-@router.get("/api/logs/queries")
+@app.get("/api/logs/queries")
 def api_query_logs(
     scope: str = "",
     username: str = "",
@@ -261,7 +326,7 @@ def api_query_logs(
     return list_query_logs(current_user, scope, username, status, keyword, page, page_size)
 
 
-@router.get("/api/logs/audit")
+@app.get("/api/logs/audit")
 def api_audit_logs(
     scope: str = "",
     username: str = "",
@@ -274,7 +339,7 @@ def api_audit_logs(
     return list_audit_logs(current_user, scope, username, action, keyword, page, page_size)
 
 
-@router.get("/api/admin/overview")
+@app.get("/api/admin/overview")
 def api_admin_overview(
     current_user: Dict[str, Any] = Depends(require_admin),
 ):
@@ -285,7 +350,7 @@ def api_admin_overview(
     return overview
 
 
-@router.get("/api/admin/users")
+@app.get("/api/admin/users")
 def api_admin_users(
     keyword: str = "",
     status: str = "",
@@ -296,7 +361,7 @@ def api_admin_users(
     return list_users(keyword, status, page, page_size)
 
 
-@router.patch("/api/admin/users/{user_id}/status")
+@app.patch("/api/admin/users/{user_id}/status")
 def api_admin_set_user_status(
     user_id: str,
     req: UserStatusRequest,
@@ -318,7 +383,7 @@ def api_admin_set_user_status(
     return {"user": user}
 
 
-@router.get("/perf/{filename:path}")
+@app.get("/perf/{filename:path}")
 def get_perf_report(
     filename: str,
     current_user: Dict[str, Any] = Depends(require_admin),
@@ -336,6 +401,7 @@ class QueryRequest(BaseModel):
     query: str
     session_id: str
     is_stream: bool
+    enable_web_search: bool = False
 
 
 def _ensure_session_access(session_id: str, current_user: Dict[str, Any]) -> None:
@@ -348,7 +414,7 @@ def _ensure_session_access(session_id: str, current_user: Dict[str, Any]) -> Non
         raise HTTPException(status_code=403, detail="无权访问该会话")
 
 
-@router.post("/query")
+@app.post("/query")
 async def query(
     queryRequest: QueryRequest,
     bg_task: BackgroundTasks,
@@ -357,6 +423,7 @@ async def query(
     query_text = (queryRequest.query or "").strip()
     session_id = (queryRequest.session_id or "").strip()
     is_stream = queryRequest.is_stream
+    enable_web_search = bool(queryRequest.enable_web_search)
 
     if not query_text:
         raise HTTPException(status_code=400, detail="query 不能为空")
@@ -377,6 +444,7 @@ async def query(
             is_stream,
             current_user["id"],
             current_user["username"],
+            enable_web_search,
         )
         return {"message": "结果正在处理中...", "session_id": session_id}
 
@@ -387,6 +455,7 @@ async def query(
             is_stream,
             current_user["id"],
             current_user["username"],
+            enable_web_search,
         )
     except Exception as e:
         logger.exception("非流式问答执行失败: %s", e)
@@ -414,7 +483,9 @@ async def query(
     }
 
 
-def _run_query_graph_impl(session_id, query, is_stream, user_id="", username=""):
+def _run_query_graph_impl(
+    session_id, query, is_stream, user_id="", username="", enable_web_search=False
+):
     print("后台任务：启动检索工作流...")
     started_at = time.time()
     trace_id = ""
@@ -428,6 +499,7 @@ def _run_query_graph_impl(session_id, query, is_stream, user_id="", username="")
                 "original_query": query,
                 "user_id": user_id,
                 "username": username,
+                "enable_web_search": bool(enable_web_search),
             }
             for _ in query_workflow.run(init_state, stream=is_stream):
                 pass
@@ -450,6 +522,7 @@ def _run_query_graph_impl(session_id, query, is_stream, user_id="", username="")
                     "user_id": user_id,
                     "duration_ms": duration_ms,
                     "is_stream": is_stream,
+                    "enable_web_search": bool(enable_web_search),
                 },
             )
             add_query_log(
@@ -479,6 +552,7 @@ def _run_query_graph_impl(session_id, query, is_stream, user_id="", username="")
                 "user_id": user_id,
                 "duration_ms": duration_ms,
                 "is_stream": is_stream,
+                "enable_web_search": bool(enable_web_search),
             },
             status_message=error_msg,
             level="ERROR",
@@ -508,14 +582,18 @@ def _run_query_graph_impl(session_id, query, is_stream, user_id="", username="")
 _traced_run_query_graph = observed(name="travel-rag-query", as_type="chain")(_run_query_graph_impl)
 
 
-def run_query_graph(session_id, query, is_stream, user_id="", username=""):
+def run_query_graph(
+    session_id, query, is_stream, user_id="", username="", enable_web_search=False
+):
     try:
-        return _traced_run_query_graph(session_id, query, is_stream, user_id, username)
+        return _traced_run_query_graph(
+            session_id, query, is_stream, user_id, username, bool(enable_web_search)
+        )
     finally:
         flush_langfuse()
 
 
-@router.get("/stream/{session_id}")
+@app.get("/stream/{session_id}")
 async def get_stream(
     session_id: str,
     request: Request,
@@ -535,7 +613,4 @@ async def get_stream(
 
 
 if __name__ == "__main__":
-    import uvicorn
-    from web.api.main import app
-
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8001)

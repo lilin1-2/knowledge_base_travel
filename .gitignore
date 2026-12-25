@@ -48,6 +48,9 @@ temp/
 # 例外：旅游演示资料（data/travel）体积小且是项目必交资料，纳入版本管理
 data/*
 !data/travel/
+
+# 本地 AI 评测提示词模板（含本机绝对路径，不进仓库）
+practice/eval/提示词模板_*.txt
 output/
 outputs/
 uploads/

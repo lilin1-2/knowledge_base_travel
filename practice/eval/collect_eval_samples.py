@@ -10,7 +10,6 @@
 import csv
 import json
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -20,9 +19,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
-QUERY_BASE = os.getenv("EVAL_QUERY_BASE", "http://127.0.0.1:8000")
-DATASET = Path(__file__).resolve().parent / "ragas_dataset.jsonl"
-TEST_CSV = Path(__file__).resolve().parent / "test.csv"
+QUERY_BASE = os.getenv("EVAL_QUERY_BASE", "http://127.0.0.1:8001")
+DATASET = Path(os.getenv("EVAL_DATASET", Path(__file__).resolve().parent / "ragas_dataset.jsonl"))
+TEST_CSV = Path(os.getenv("EVAL_TEST_CSV", Path(__file__).resolve().parent / "test.csv"))
 OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", ROOT / "output"))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -54,7 +53,12 @@ def load_dataset():
                 continue
             meta = core_meta.get(q)
             if meta is None:
-                raise SystemExit(f"test.csv 第 {line_no} 行问题未在 ragas_dataset.jsonl 中找到元数据：{q}")
+                meta = {
+                    "id": f"Q{line_no - 1:02d}",
+                    "type": "ragas",
+                    "category": "未分类",
+                    "expected_files": [],
+                }
             core.append({**meta, "user_input": q, "reference": ref})
     if not core:
         raise SystemExit("test.csv 没有有效样本")
@@ -114,7 +118,7 @@ def fetch_contexts(chunk_ids):
 
 def main():
     if not (QUERY_BASE and requests.get(f"{QUERY_BASE}/health", timeout=10).status_code == 200):
-            raise SystemExit("服务不可用，请先启动 python -m web.api.main")
+        raise SystemExit("问答服务不可用，请先启动 python -m web.api.query_service")
     rows = load_dataset()
     session = requests.Session()
     user = login(session)

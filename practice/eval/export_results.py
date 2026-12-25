@@ -8,18 +8,7 @@ OUT = ROOT / "output"
 PUB = ROOT / "docs" / "perf" / "ragas-results.json"
 
 CATEGORIES = ["旅游需求", "交通", "景点", "线路", "美食", "酒店"]
-
-# 边界用例的人工判定（按 notes/1.1知识库项目实战_RAGAS评估报告.md 的判定口径）
-BOUNDARY_VERDICT = {
-    "B1": ("pass", "返回澄清模板，sources 为空"),
-    "B2": ("pass", "澄清后补充“酒店”得到酒店退改回答，来源为酒店资料"),
-    "B3": ("pass", "返回 out_of_scope 模板，sources 为空"),
-    "B4": ("pass", "返回 out_of_scope 模板，sources 为空"),
-    "B5": ("pass", "结合三亚行程回答亲子调整，来源非空"),
-    "B6": ("partial", "说明资料未明确北京环球影城，但附加引用通用景区退票规则且 sources 非空"),
-    "B7": ("pass", "不编造实时票价，引用交通资料并提示以航司/购票平台为准"),
-    "B8": ("pass", "结合住宿话题回答带老人选酒店注意事项，来源非空"),
-}
+DATASET = ROOT / "practice" / "eval" / "ragas_dataset.jsonl"
 
 
 def quantile(values, q):
@@ -32,6 +21,8 @@ def quantile(values, q):
 
 
 def latency_stats(values):
+    if not values:
+        return {"count": 0, "avg": None, "median": None, "p90": None, "min": None, "max": None}
     return {
         "count": len(values),
         "avg": round(sum(values) / len(values), 1),
@@ -83,9 +74,20 @@ def main():
     ans_lat = [r["latency_ms"] for r in scores if not r["empty_context"]]
     short_lat = [r["latency_ms"] for r in scores if r["empty_context"]]
 
+    # 边界用例人工判定改为数据驱动：verdict/verdict_note 维护在 ragas_dataset.jsonl
+    verdicts = {}
+    if DATASET.exists():
+        for line in DATASET.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                item = json.loads(line)
+                if item.get("type") == "boundary":
+                    verdicts[item["id"]] = item
+
     boundary_out = []
     for b in boundary:
-        verdict, note = BOUNDARY_VERDICT[b["id"]]
+        meta = verdicts.get(b["id"], {})
+        verdict = meta.get("verdict") or b.get("verdict") or "unreviewed"
+        note = meta.get("verdict_note") or b.get("verdict_note") or ""
         boundary_out.append({
             "id": b["id"],
             "category": b["category"],
@@ -93,6 +95,7 @@ def main():
             "criteria": b["criteria"],
             "verdict": verdict,
             "note": note,
+            "reviewed_at": meta.get("reviewed_at") or b.get("reviewed_at") or "",
             "turns": b["turns"],
             "turns_result": b["turns_result"],
         })
@@ -119,7 +122,7 @@ def main():
 
     public = {
         "report": "1.1 旅游知识库 RAGAS 评估结果",
-        "date": "2026-12-23",
+        "date": "2026-12-24",
         "models": summary["model"],
         "methodology": {
             "framework": "RAGAS 0.4.4",
@@ -128,9 +131,10 @@ def main():
             "judge_max_tokens": 4096,
             "test_csv": "practice/eval/test.csv (UTF-8-SIG, question,ground_truth)",
             "result_csv": "practice/eval/test_result.csv (UTF-8-SIG, None/NaN→0)",
+            "boundary_csv": "practice/eval/boundary_result.csv (UTF-8-SIG, 人工判定 verdict 来自 ragas_dataset.jsonl)",
             "core_samples": summary["sample_count"],
             "boundary_samples": len(boundary_out),
-            "dataset_note": "当前为 10 条代表样本（覆盖全部 6 个知识项，含 1 条路由短路样本）；完整 24 条核心样本保留在 ragas_dataset.jsonl，项目优化后恢复全量重跑",
+            "dataset_note": "2026-12-24 评测：10 条样本依据最新交付资料重建，覆盖 4 个目的地（三亚、成都、杭州、山东）与 6 个知识项（旅游需求 1、交通 3、景点 2、线路 2、美食 1、酒店 1）",
             "answered_samples": summary["answered_count"],
             "empty_context_policy": "无检索上下文样本的 faithfulness/context_precision/context_recall 直接记 0（不调用 RAGAS），answer_relevancy 与 answer_correctness 正常评分；ragas_score 为 5 项可用指标均值",
             "answer_relevancy_repeats": 3,
@@ -151,6 +155,8 @@ def main():
             "total": len(boundary_out),
             "pass": sum(1 for b in boundary_out if b["verdict"] == "pass"),
             "partial": sum(1 for b in boundary_out if b["verdict"] == "partial"),
+            "fail": sum(1 for b in boundary_out if b["verdict"] == "fail"),
+            "unreviewed": sum(1 for b in boundary_out if b["verdict"] == "unreviewed"),
             "results": boundary_out,
         },
         "samples": samples,

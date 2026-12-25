@@ -1,7 +1,7 @@
 import logging
 from typing import Any, Dict
 
-from config.travel_kb_config import MAX_CONTEXT_DOCS
+from config.travel_kb_config import MAX_CONTEXT_DOCS, RERANK_RELATIVE_CUTOFF
 from processor.query_processor.base import NodeBase
 from processor.query_processor.state import QueryGraphState
 from utils.reranker_http_utils import rerank_documents
@@ -10,14 +10,14 @@ logger = logging.getLogger(__name__)
 
 
 class NodeRerank(NodeBase):
-    """旅游知识库重排节点：只重排本地 RRF 结果，失败时降级取前 3 条。"""
+    """旅游知识库重排节点：合并本地 RRF 结果与可选联网结果，失败时降级取前 3 条。"""
 
     name: str = "node_rerank"
 
     def process(self, state: QueryGraphState) -> QueryGraphState:
         print("结果重排序 is running ...")
 
-        # 1 合并来源：1.1 仅使用本地知识库检索结果，不合并联网 MCP 文档
+        # 1 合并来源：本地知识库结果 + 开启联网搜索时的网页结果
         merged_docs: list[Dict[str, Any]] = self._step_1_merge_multi_source_docs(state)
 
         # 2 重排序
@@ -44,6 +44,29 @@ class NodeRerank(NodeBase):
                 "url": None,
                 "source": "local",
             })
+
+        seen_web = set()
+        for web_doc in (state.get("web_search_docs") or []):
+            if not isinstance(web_doc, dict):
+                continue
+            content = str(web_doc.get("snippet") or web_doc.get("content") or "").strip()
+            if not content:
+                continue
+            url = str(web_doc.get("url") or "").strip()
+            title = str(web_doc.get("title") or url or "联网搜索").strip()
+            key = url or title
+            if not key or key in seen_web:
+                continue
+            seen_web.add(key)
+            final_docs.append({
+                "content": content,
+                "title": title,
+                "chunk_id": None,
+                "file_title": "",
+                "item_name": "",
+                "url": url,
+                "source": "web",
+            })
         return final_docs
 
     def _step_2_rerank_merged_docs(self, state, merged_docs):
@@ -69,28 +92,33 @@ class NodeRerank(NodeBase):
             return fallback_docs
 
     def _step_3_cliff_cutoff(self, reranked_docs):
-        print("重排序节点,_step_3_cliff_cutoff，断崖测试，丢弃低分段文档...")
+        print("重排序节点,_step_3_cliff_cutoff，相对阈值 + 断崖测试，丢弃低分段文档...")
         if not reranked_docs:
             return []
-        if reranked_docs[0].get("score") is None:
+        top_score = reranked_docs[0].get("score")
+        if top_score is None:
             return reranked_docs[:MAX_CONTEXT_DOCS]
 
-        upper_bound = min(10, len(reranked_docs))
-        lower_bound = min(3, len(reranked_docs))
+        # 1) 相对阈值：低于首条分数一定比例的尾部切片视为噪声，直接丢弃（至少保留首条）
+        min_score = float(top_score) * RERANK_RELATIVE_CUTOFF
+        kept = [
+            doc for doc in reranked_docs[:MAX_CONTEXT_DOCS]
+            if doc.get("score") is not None and float(doc["score"]) >= min_score
+        ][:MAX_CONTEXT_DOCS]
+        if not kept:
+            kept = reranked_docs[:1]
 
-        cutoff_pos = lower_bound
-        for index in range(lower_bound - 1, upper_bound - 1):
-            current_score = reranked_docs[index]["score"]
-            next_score = reranked_docs[index + 1]["score"]
-
+        # 2) 断崖截断：相邻分数出现明显落差时只保留断崖前的部分
+        cutoff_pos = len(kept)
+        for index in range(len(kept) - 1):
+            current_score = float(kept[index]["score"])
+            next_score = float(kept[index + 1]["score"])
             abs_gap = current_score - next_score
             rel_gap = abs_gap / (abs(current_score) + 1e-6)
-
             if abs_gap >= 0.5 or rel_gap >= 0.25:
                 cutoff_pos = index + 1
                 break
-
-        return reranked_docs[:cutoff_pos]
+        return kept[:cutoff_pos]
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """从 ragas_dataset.jsonl 生成模板格式的 test.csv（UTF-8-SIG，question,ground_truth）。
 
 用法：
-    python practice/eval/build_test_csv.py                  # 生成全部 24 条
-    python practice/eval/build_test_csv.py --ids R01,R03,R05,R06,R09,R10,R13,R14,R17,R21
+    python practice/eval/build_test_csv.py                  # 生成全部核心样本（当前 10 条）
+    python practice/eval/build_test_csv.py --ids Q01,Q02,Q05
 """
 import argparse
 import csv

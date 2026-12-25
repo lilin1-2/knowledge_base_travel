@@ -78,22 +78,14 @@ def clear_history(session_id: str) -> int:
     """
     清空指定会话的所有历史对话记录
     :param session_id: 会话唯一标识，用于筛选要删除的记录
-    :return: 实际删除的文档数量，删除失败返回0
+    :return: 实际删除的文档数量；数据库异常时向上抛出
     """
     # 获取全局的HistoryMongoTool实例，使用单例模式避免重复创建数据库连接
     mongo_tool = get_history_mongo_tool()
-    try:
-        # 执行批量删除操作：删除所有session_id匹配的文档
-        result = mongo_tool.chat_message.delete_many({"session_id": session_id})
-        # 记录删除成功日志，包含删除数量和会话ID，便于问题排查
-        logging.info(f"Deleted {result.deleted_count} messages for session {session_id}")
-        # 返回实际删除的数量（delete_many的返回对象包含deleted_count属性）
-        return result.deleted_count
-    except Exception as e:
-        # 捕获删除异常，记录错误日志，包含会话ID
-        logging.error(f"Error clearing history for session {session_id}: {e}")
-        # 异常时返回0，标识删除失败
-        return 0
+    # 删除失败时向上抛出异常，避免接口返回成功而前端误显示“清空成功”
+    result = mongo_tool.chat_message.delete_many({"session_id": session_id})
+    logging.info(f"Deleted {result.deleted_count} messages for session {session_id}")
+    return result.deleted_count
 
 def save_chat_message(
         session_id: str,

@@ -2,11 +2,11 @@
 
 默认每个虚拟用户先用测试账号登录（Cookie 会话），再执行登录后的真实接口：
 - 只读链路压测（推荐生成报告用，不消耗 LLM 额度）：
-    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8000 \
+    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8001 \
         --headless -u 3 -r 1 -t 15s --tags health read \
         --html docs/perf/locust-report.html
 - 完整问答压测（会真实调用 LLM 并写入该测试账号的历史/查询日志，小并发）：
-    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8000 \
+    uvx locust -f practice/locustfile.py --host http://127.0.0.1:8001 \
         --headless -u 2 -r 1 -t 30s --tags health ask \
         --html docs/perf/locust-report.html
 
@@ -34,7 +34,7 @@ PASSWORD = os.getenv("LOCUST_PASSWORD", "locust123456")
 
 class TravelKBUser(HttpUser):
     wait_time = between(1, 3)
-    host = "http://127.0.0.1:8000"
+    host = "http://127.0.0.1:8001"
 
     def on_start(self):
         self.login()

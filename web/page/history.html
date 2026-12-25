@@ -39,6 +39,12 @@
     .btn:disabled{opacity:.55; cursor:not-allowed}
     .btn.ghost{background:#fff; color:#42526e; border:1px solid var(--border); font-weight:500}
     .btn.danger{background:#fff; color:var(--danger); border:1px solid #f3c0ba; font-weight:500}
+    .confirm-mask{position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:center; justify-content:center; z-index:1000}
+    .confirm-mask.show{display:flex}
+    .confirm-box{background:#fff; border-radius:14px; padding:20px 22px; width:min(380px,88vw); box-shadow:0 20px 60px rgba(0,0,0,.25)}
+    .confirm-title{font-size:16px; font-weight:700; margin-bottom:8px}
+    .confirm-text{font-size:13px; color:#4b5563; line-height:1.7; margin-bottom:16px}
+    .confirm-actions{display:flex; justify-content:flex-end; gap:8px}
     .card{background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow); padding:16px}
     .layout{display:grid; grid-template-columns:minmax(0,1fr); gap:14px}
     .layout.with-detail{grid-template-columns:minmax(0,1fr) minmax(360px,.95fr)}
@@ -149,6 +155,17 @@
     </div>
   </div>
 
+  <div class="confirm-mask" id="deleteConfirmMask" role="dialog" aria-modal="true" aria-labelledby="deleteConfirmTitle">
+    <div class="confirm-box">
+      <div class="confirm-title" id="deleteConfirmTitle">删除会话</div>
+      <div class="confirm-text">确认删除该会话的全部消息吗？此操作不可恢复。</div>
+      <div class="confirm-actions">
+        <button class="btn ghost" id="btnDeleteCancel" type="button">取消</button>
+        <button class="btn danger" id="btnDeleteConfirm" type="button">确定删除</button>
+      </div>
+    </div>
+  </div>
+
 <script>
   'use strict';
   const layout = document.getElementById('layout');
@@ -161,6 +178,9 @@
   const detailTitle = document.getElementById('detailTitle');
   const detailMeta = document.getElementById('detailMeta');
   const btnDeleteSession = document.getElementById('btnDeleteSession');
+  const deleteConfirmMask = document.getElementById('deleteConfirmMask');
+  const btnDeleteCancel = document.getElementById('btnDeleteCancel');
+  const btnDeleteConfirm = document.getElementById('btnDeleteConfirm');
   const scopeSelect = document.getElementById('scopeSelect');
   const usernameInput = document.getElementById('usernameInput');
   const thUser = document.getElementById('thUser');
@@ -388,7 +408,7 @@
         for (const item of knowledgeItems) {
           const chip = document.createElement('span');
           chip.className = 'chip';
-          chip.textContent = '知识项：' + item;
+          chip.textContent = '资料主题：' + item;
           chips.appendChild(chip);
         }
         card.appendChild(chips);
@@ -414,6 +434,16 @@
             if (!Number.isNaN(score)) label += `（相关度 ${score.toFixed(2)}）`;
           }
           row.textContent = label;
+          const url = String((s && s.url) || '').trim();
+          if (url && /^https?:\/\//i.test(url)) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = url;
+            link.style.cssText = 'display:block;color:#2563eb;word-break:break-all;';
+            row.appendChild(link);
+          }
           sourcesBox.appendChild(row);
         });
         card.appendChild(sourcesBox);
@@ -464,19 +494,37 @@
     try { await fetch('/auth/logout', { method: 'POST', credentials: 'include' }); } catch (_) {}
     location.href = '/login.html';
   });
-  btnDeleteSession.addEventListener('click', async () => {
+  function closeDeleteConfirm() {
+    deleteConfirmMask.classList.remove('show');
+  }
+  btnDeleteSession.addEventListener('click', () => {
     if (!selectedSessionId || !isAdmin()) return;
-    if (!confirm('确认删除该会话的全部消息吗？此操作不可恢复。')) return;
+    deleteConfirmMask.classList.add('show');
+  });
+  btnDeleteCancel.addEventListener('click', closeDeleteConfirm);
+  deleteConfirmMask.addEventListener('click', (e) => {
+    if (e.target === deleteConfirmMask) closeDeleteConfirm();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeDeleteConfirm();
+  });
+  btnDeleteConfirm.addEventListener('click', async () => {
+    if (!selectedSessionId || !isAdmin()) return;
+    const target = selectedSessionId;
+    btnDeleteConfirm.disabled = true;
     try {
-      const res = await apiFetch('/history/' + encodeURIComponent(selectedSessionId), { method: 'DELETE' });
+      const res = await apiFetch('/history/' + encodeURIComponent(target), { method: 'DELETE' });
       if (!res.ok) {
         showError(detailError, await readError(res, '删除会话失败'));
         return;
       }
+      closeDeleteConfirm();
       closeDetail();
       await loadSessions();
     } catch (err) {
       if (err && err.message !== '未登录') showError(detailError, '删除会话失败，请稍后重试');
+    } finally {
+      btnDeleteConfirm.disabled = false;
     }
   });
 

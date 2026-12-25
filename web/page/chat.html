@@ -274,6 +274,15 @@
     .top-actions a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;}
     .pill.user{background:#e8f5e9;color:#1b5e20;}
     .top-actions{flex-wrap:wrap;gap:6px;}
+    .btn.danger{background:#e5484d;color:#fff;border-color:#e5484d;}
+    .confirm-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:1000;}
+    .confirm-mask.show{display:flex;}
+    .confirm-box{background:#fff;border-radius:14px;padding:20px 22px;width:min(380px,88vw);box-shadow:0 20px 60px rgba(0,0,0,.25);}
+    .confirm-title{font-size:16px;font-weight:700;margin-bottom:8px;color:#1f2937;}
+    .confirm-text{font-size:13px;color:#4b5563;line-height:1.7;margin-bottom:16px;}
+    .confirm-actions{display:flex;justify-content:flex-end;gap:8px;}
+    .toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:rgba(31,41,55,.92);color:#fff;font-size:13px;padding:8px 16px;border-radius:999px;z-index:1100;opacity:0;pointer-events:none;transition:opacity .2s;max-width:80vw;text-align:center;}
+    .toast.show{opacity:1;}
   </style>
 </head>
 <body>
@@ -290,11 +299,14 @@
         <span class="pill user" id="userPill" style="display:none;"></span>
         <a class="btn" href="/history.html" title="我的历史消息">历史</a>
         <a class="btn" href="/logs.html" title="使用日志">日志</a>
-        <a class="btn" id="importLink" href="/import.html" style="display:none;">资料导入</a>
+        <a class="btn" id="importLink" href="http://127.0.0.1:8000/import.html" style="display:none;">资料导入</a>
         <a class="btn" id="adminLink" href="/logs.html?tab=admin" style="display:none;">管理后台</a>
         <button class="btn" id="btnLogout" title="退出登录">退出</button>
         <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;color:var(--muted);margin-right:10px;">
           <input type="checkbox" id="streamToggle" checked> 流式输出
+        </label>
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;color:var(--muted);margin-right:10px;" title="开启后会同时调用百炼联网搜索补充外部信息">
+          <input type="checkbox" id="webSearchToggle"> 联网搜索
         </label>
         <span class="pill" id="apiPill">API: 未连接</span>
         <button class="btn" id="btnClear">清空对话</button>
@@ -319,21 +331,58 @@
     <div class="hint">快捷键：<span class="kbd">Enter</span> 发送，<span class="kbd">Shift</span>+<span class="kbd">Enter</span> 换行</div>
   </div>
 
+  <div class="confirm-mask" id="clearConfirmMask" role="dialog" aria-modal="true" aria-labelledby="clearConfirmTitle">
+    <div class="confirm-box">
+      <div class="confirm-title" id="clearConfirmTitle">清空历史对话</div>
+      <div class="confirm-text">确定要清空当前会话的历史记录吗？此操作无法恢复。</div>
+      <div class="confirm-actions">
+        <button class="btn" id="btnClearCancel" type="button">取消</button>
+        <button class="btn danger" id="btnClearConfirm" type="button">确定清空</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script>
 
-    // 合并后前后端同源，统一由 8000 端口提供页面与 API
-    const API_BASE = '';
+    // 模拟后端API地址
+    const API_BASE = 'http://127.0.0.1:8001';
+
+    // 默认同源；如你把页面单独打开（file://），可改成 http://127.0.0.1:8001
+    //const API_BASE = `${location.protocol}//${location.host}`.includes('http') ? `${location.protocol}//${location.host}` : 'http://127.0.0.1:8001';
     const chatEl = document.getElementById('chat');
     const inputEl = document.getElementById('input');
     const sendBtn = document.getElementById('send');
     const apiPill = document.getElementById('apiPill');
     const btnClear = document.getElementById('btnClear');
+    const clearConfirmMask = document.getElementById('clearConfirmMask');
+    const btnClearCancel = document.getElementById('btnClearCancel');
+    const btnClearConfirm = document.getElementById('btnClearConfirm');
+    const toastEl = document.getElementById('toast');
     const streamToggle = document.getElementById('streamToggle');
+    const webSearchToggle = document.getElementById('webSearchToggle');
     const userPill = document.getElementById('userPill');
-    const adminLink = document.getElementById('adminLink');
     const importLink = document.getElementById('importLink');
+    const adminLink = document.getElementById('adminLink');
     const btnLogout = document.getElementById('btnLogout');
     let currentUser = null;
+    let toastTimer = null;
+
+    function showToast(message){
+      toastEl.textContent = message || '';
+      toastEl.classList.add('show');
+      if(toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function openClearConfirm(){
+      clearConfirmMask.classList.add('show');
+      btnClearCancel.focus();
+    }
+
+    function closeClearConfirm(){
+      clearConfirmMask.classList.remove('show');
+    }
 
     // Session ID Logic：按用户隔离保存在浏览器 localStorage
     let sessionId = null;
@@ -412,9 +461,20 @@
         const item = document.createElement('div');
         item.className = 'sources-item';
 
-        const fileTitle = source.file_title || '未知文档';
+        const fileTitle = source.file_title || (source.source === 'web' ? '联网搜索' : '未知文档');
         const chapterTitle = source.title || source.chunk_id || '未命名章节';
         item.appendChild(document.createTextNode(`[${idx + 1}] ${fileTitle} · ${chapterTitle}`));
+
+        const sourceUrl = String(source.url || '').trim();
+        if(sourceUrl && /^https?:\/\//i.test(sourceUrl)){
+          const link = document.createElement('a');
+          link.href = sourceUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = sourceUrl;
+          link.style.cssText = 'display:block;font-size:12px;color:#2563eb;word-break:break-all;margin-top:2px;';
+          item.appendChild(link);
+        }
 
         for(const key of ['content', 'text', 'chunk_content']){
           const raw = String(source[key] || '').replace(/\s+/g, ' ').trim();
@@ -452,7 +512,7 @@
         if(timeText) meta.appendChild(document.createTextNode(' · '));
         const tag = document.createElement('span');
         tag.className = 'knowledge-meta';
-        tag.textContent = `命中知识项：${items.join('、')}`;
+        tag.textContent = `命中资料主题：${items.join('、')}`;
         meta.appendChild(tag);
       }
     }
@@ -838,13 +898,15 @@
 
     async function submitQuery(text){
       const isStream = streamToggle.checked;
+      const enableWebSearch = webSearchToggle.checked;
       const res = await apiFetch(`${API_BASE}/query`, {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
           query: text,
           session_id: sessionId,
-          is_stream: isStream
+          is_stream: isStream,
+          enable_web_search: enableWebSearch
         })
       });
       if(!res.ok){
@@ -1045,18 +1107,32 @@
         onSend();
       }
     });
-    btnClear.addEventListener('click', async () => {
-      if(!confirm('确定要清空当前会话的历史记录吗？这将无法恢复。')) return;
-
+    btnClear.addEventListener('click', openClearConfirm);
+    btnClearCancel.addEventListener('click', closeClearConfirm);
+    clearConfirmMask.addEventListener('click', (e) => {
+      if(e.target === clearConfirmMask) closeClearConfirm();
+    });
+    document.addEventListener('keydown', (e) => {
+      if(e.key === 'Escape') closeClearConfirm();
+    });
+    btnClearConfirm.addEventListener('click', async () => {
+      if(btnClearConfirm.disabled) return;
+      btnClearConfirm.disabled = true;
       try {
-        const res = await apiFetch(`${API_BASE}/history/${sessionId}`, { method: 'DELETE' });
+        if(!sessionId) throw new Error('当前会话不存在');
+        const res = await apiFetch(`${API_BASE}/history/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
         if(!res.ok) {
-           throw new Error(`HTTP ${res.status}`);
+          let detail = '';
+          try { detail = (await res.text()).trim(); } catch(_) {}
+          throw new Error(`HTTP ${res.status}${detail ? ' ' + detail.slice(0, 120) : ''}`);
         }
       } catch(e) {
         console.error("Failed to clear history backend", e);
-        alert('服务端清空失败，请稍后重试');
+        closeClearConfirm();
+        showToast(`清空失败：${e.message || e}`);
         return;
+      } finally {
+        btnClearConfirm.disabled = false;
       }
 
       // 清空成功后切换到新会话，避免旧会话历史影响后续回答
@@ -1066,7 +1142,9 @@
       // 清空除首条欢迎消息外的内容
       const nodes = Array.from(chatEl.querySelectorAll('.msg'));
       for(let i=1;i<nodes.length;i++) nodes[i].remove();
+      closeClearConfirm();
       scrollToBottom();
+      showToast('已清空当前对话');
     });
 
     btnLogout.addEventListener('click', async () => {

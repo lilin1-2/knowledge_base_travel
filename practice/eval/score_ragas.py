@@ -41,11 +41,17 @@ from ragas.metrics.collections import (  # noqa: E402
 )
 
 COLLECTED = Path(os.getenv("EVAL_COLLECTED", ROOT / "output" / "ragas_collected.jsonl"))
+BOUNDARY_COLLECTED = Path(os.getenv("EVAL_BOUNDARY_COLLECTED", ROOT / "output" / "ragas_boundary.jsonl"))
+DATASET = Path(os.getenv("EVAL_DATASET", Path(__file__).resolve().parent / "ragas_dataset.jsonl"))
 OUT_DIR = Path(os.getenv("EVAL_OUT_DIR", ROOT / "output"))
 SCORES_OUT = OUT_DIR / "ragas_scores.jsonl"
 SUMMARY_OUT = OUT_DIR / "ragas_summary.json"
 TEST_CSV = Path(os.getenv("EVAL_TEST_CSV", Path(__file__).resolve().parent / "test.csv"))
 RESULT_CSV = Path(os.getenv("EVAL_RESULT_CSV", Path(__file__).resolve().parent / "test_result.csv"))
+BOUNDARY_CSV = Path(os.getenv("EVAL_BOUNDARY_CSV", Path(__file__).resolve().parent / "boundary_result.csv"))
+BOUNDARY_COLUMNS = [
+    "id", "category", "expect", "turns", "answer", "sources_count", "verdict", "verdict_note", "reviewed_at", "latency_ms",
+]
 METRICS = ["faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness"]
 CONCURRENCY = int(os.getenv("EVAL_CONCURRENCY", "3"))
 AR_RUNS = int(os.getenv("EVAL_AR_RUNS", "3"))
@@ -270,8 +276,68 @@ def summarize(rows, collected):
     }
 
 
+def load_boundary():
+    """读取边界用例采集结果，并合并 ragas_dataset.jsonl 中的人工判定（verdict/verdict_note）。"""
+    if not BOUNDARY_COLLECTED.exists():
+        return []
+    verdicts = {}
+    if DATASET.exists():
+        for line in DATASET.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            if item.get("type") == "boundary":
+                verdicts[item["id"]] = item
+    rows = []
+    for line in BOUNDARY_COLLECTED.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        b = json.loads(line)
+        meta = verdicts.get(b["id"], {})
+        results = b.get("turns_result") or []
+        last = results[-1] if results else {}
+        rows.append({
+            "id": b["id"],
+            "category": b.get("category", ""),
+            "expect": b.get("expect", ""),
+            "criteria": b.get("criteria", ""),
+            "turns": b.get("turns") or [],
+            "answer": last.get("response", ""),
+            "sources_count": len(last.get("sources") or []),
+            "latency_ms": sum(int(r.get("latency_ms") or 0) for r in results),
+            "verdict": meta.get("verdict") or "unreviewed",
+            "verdict_note": meta.get("verdict_note") or b.get("verdict_note") or "",
+            "reviewed_at": meta.get("reviewed_at") or b.get("reviewed_at") or "",
+            "turns_result": results,
+        })
+    return rows
+
+
+def summarize_boundary(boundary):
+    total = len(boundary)
+    passed = sum(1 for b in boundary if b["verdict"] == "pass")
+    partial = sum(1 for b in boundary if b["verdict"] == "partial")
+    failed = sum(1 for b in boundary if b["verdict"] == "fail")
+    unreviewed = total - passed - partial - failed
+    return {
+        "total": total,
+        "pass": passed,
+        "partial": partial,
+        "fail": failed,
+        "unreviewed": unreviewed,
+        "pass_rate": round(passed / total, 4) if total else None,
+        "effective_pass_rate": round((passed + partial) / total, 4) if total else None,
+        "results": [
+            {k: b[k] for k in ("id", "category", "expect", "criteria", "verdict", "verdict_note", "reviewed_at",
+                               "turns", "sources_count")}
+            for b in boundary
+        ],
+    }
+
+
 async def main():
     rows = load_rows()
+    boundary = load_boundary()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     existing = {}
     if SCORES_OUT.exists():
@@ -302,6 +368,7 @@ async def main():
               f"CR={s['context_recall']} AC={s['answer_correctness']} RAGAS={round(s['ragas_score'], 4) if s['ragas_score'] is not None else None} "
               f"errors={result['errors']}", flush=True)
     summary = summarize(scored, rows)
+    summary["boundary"] = summarize_boundary(boundary)
     summary["elapsed_seconds"] = round(time.time() - started, 1)
     SUMMARY_OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     collected_by_id = {r["id"]: r for r in rows}
@@ -322,9 +389,27 @@ async def main():
                 "Context Precision": round(norm_score(s.get("context_precision")), 4),
                 "Context Recall": round(norm_score(s.get("context_recall")), 4),
             })
+    with BOUNDARY_CSV.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=BOUNDARY_COLUMNS)
+        writer.writeheader()
+        for b in boundary:
+            writer.writerow({
+                "id": b["id"],
+                "category": b["category"],
+                "expect": b["expect"],
+                "turns": json.dumps(b["turns"], ensure_ascii=False),
+                "answer": b["answer"],
+                "sources_count": b["sources_count"],
+                "verdict": b["verdict"],
+                "verdict_note": b["verdict_note"],
+                "reviewed_at": b["reviewed_at"],
+                "latency_ms": b["latency_ms"],
+            })
     print(json.dumps(summary["overall_all"], ensure_ascii=False))
     print(json.dumps(summary["overall_answered"], ensure_ascii=False))
-    print(f"输出：{SCORES_OUT} / {SUMMARY_OUT} / {RESULT_CSV}")
+    b = summary["boundary"]
+    print(f"边界用例：共 {b['total']} 条，通过 {b['pass']}，部分通过 {b['partial']}，未通过 {b['fail']}，未判定 {b['unreviewed']}")
+    print(f"输出：{SCORES_OUT} / {SUMMARY_OUT} / {RESULT_CSV} / {BOUNDARY_CSV}")
 
 
 if __name__ == "__main__":

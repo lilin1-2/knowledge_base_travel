@@ -10,6 +10,8 @@ from config.travel_kb_config import (
     NOT_FOUND_TEXT,
     RERANK_MIN_SCORE,
     TOP_K_SOURCES,
+    detect_prefix_knowledge_item,
+    normalize_knowledge_items,
 )
 from processor.query_processor.base import NodeBase
 from processor.query_processor.prompt.answer_prompt import ANSWER_PROMPT
@@ -45,12 +47,13 @@ class NodeAnswerOutput(NodeBase):
         image_urls: List[str] = []
         generated_by_llm = False
 
-        # 1 a 节点已有 answer（澄清/越界）：直接输出，不重复保存 assistant（a 已保存）
+        # 1 a 节点守卫已有 answer（澄清/越界/实时信息/未收录）：直接输出并保存 assistant 供多轮使用
         if state.get("answer"):
             self._push_answer(state, state["answer"], is_stream)
+            self._step_4_write_history(state, [], [], knowledge_items)
         else:
-            # 2 选出本轮最终上下文（本地、去重、Top3），并判断是否有足够相关资料
-            docs = self._step_select_local_docs(state)
+            # 2 选出本轮最终上下文（本地 + 可选联网结果，去重、Top3）
+            docs = self._step_select_docs(state)
             if not docs:
                 state["answer"] = NOT_FOUND_TEXT
                 self._push_answer(state, state["answer"], is_stream)
@@ -58,6 +61,10 @@ class NodeAnswerOutput(NodeBase):
                 self._step_4_write_history(state, [], [], knowledge_items)
             else:
                 # 3 有相关资料：生成答案
+                # a 节点已改为全局检索、不再提取主题，这里按命中的文档回填知识项
+                inferred_items = self._infer_knowledge_items(docs)
+                if inferred_items:
+                    knowledge_items = inferred_items
                 sources = self._build_sources(docs, knowledge_items)
                 prompt = self._step_2_construct_prompt(state, docs, knowledge_items)
                 self._step_3_generate_response(state, prompt)
@@ -96,12 +103,84 @@ class NodeAnswerOutput(NodeBase):
         print(f"输出节点工作已完成... generated_by_llm={generated_by_llm}")
         return state
 
+    @staticmethod
+    def _infer_knowledge_items(docs) -> List[str]:
+        """按命中资料回填规范知识项，优先级：
+        1) 文件名“知识项-文档名”前缀；
+        2) 切片标题 title（最贴近问题主题）；
+        3) item_name；4) file_title。避免合并文档的 item_name/文件名误标多个知识项。"""
+        texts: List[str] = []
+        for doc in docs:
+            if doc.get("source") == "web":
+                continue
+            prefix = detect_prefix_knowledge_item(doc.get("file_title") or "")
+            if prefix:
+                texts.append(prefix)
+                continue
+            for key in ("title", "item_name", "file_title"):
+                value = doc.get(key)
+                if not value:
+                    continue
+                items = normalize_knowledge_items(str(value))
+                if items:
+                    texts.extend(items)
+                    break
+        return normalize_knowledge_items(texts)
+
     def _push_answer(self, state, answer, is_stream):
         session_id = state["session_id"]
         if is_stream:
             push_to_session(session_id, SSEEvent.DELTA, {"delta": answer})
         else:
             set_task_result(session_id, "answer", answer)
+
+    def _step_select_docs(self, state) -> List[Dict[str, Any]]:
+        """本地文档优先保留原有阈值规则；联网结果作为补充与本地一起按重排分数取 Top3。"""
+        local_docs = self._step_select_local_docs(state)
+        web_docs = self._select_web_docs(state.get("reranked_docs") or [])
+        if not local_docs:
+            return web_docs[:TOP_K_SOURCES]
+        if not web_docs:
+            return local_docs[:TOP_K_SOURCES]
+
+        combined = local_docs + web_docs
+
+        def _sort_key(doc):
+            score = doc.get("score")
+            if isinstance(score, (int, float)):
+                return (0, -float(score))
+            return (1, 0.0)
+
+        combined.sort(key=_sort_key)
+        return combined[:MAX_CONTEXT_DOCS]
+
+    @staticmethod
+    def _select_web_docs(reranked_docs) -> List[Dict[str, Any]]:
+        """从已重排结果中筛选联网文档，按 URL/标题去重，最多保留 Top3。"""
+        web_docs: List[Dict[str, Any]] = []
+        seen = set()
+        for doc in reranked_docs:
+            if doc.get("source") != "web":
+                continue
+            content = str(doc.get("content") or doc.get("snippet") or "").strip()
+            if not content:
+                continue
+            url = str(doc.get("url") or "").strip()
+            title = str(doc.get("title") or url or "联网搜索").strip()
+            key = url or title
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            web_docs.append({
+                **doc,
+                "content": content,
+                "title": title,
+                "url": url,
+                "source": "web",
+            })
+            if len(web_docs) >= TOP_K_SOURCES:
+                break
+        return web_docs
 
     def _step_select_local_docs(self, state) -> List[Dict[str, Any]]:
         """过滤本地文档、按 (file_title, title) 去重、Top3、相关度阈值判断。"""
@@ -117,7 +196,7 @@ class NodeAnswerOutput(NodeBase):
             item_name = (doc.get("item_name") or "").strip()
             title = (doc.get("title") or file_title or item_name or "").strip()
             if not title:
-                title = file_title or item_name or "知识项"
+                title = file_title or item_name or "资料主题"
             if not item_name and len(knowledge_items) == 1:
                 item_name = knowledge_items[0]
 
@@ -151,12 +230,24 @@ class NodeAnswerOutput(NodeBase):
     def _build_sources(docs, knowledge_items) -> List[Dict[str, Any]]:
         sources = []
         for doc in docs[:TOP_K_SOURCES]:
+            if doc.get("source") == "web":
+                url = str(doc.get("url") or "").strip()
+                sources.append({
+                    "file_title": "联网搜索",
+                    "title": str(doc.get("title") or url or "联网搜索").strip(),
+                    "url": url,
+                    "source": "web",
+                    "chunk_id": None,
+                    "item_name": "",
+                    "score": doc.get("score"),
+                })
+                continue
             item_name = (doc.get("item_name") or "").strip()
             if not item_name and len(knowledge_items) == 1:
                 item_name = knowledge_items[0]
             sources.append({
                 "file_title": doc.get("file_title") or "",
-                "title": doc.get("title") or doc.get("file_title") or item_name or "知识项",
+                "title": doc.get("title") or doc.get("file_title") or item_name or "资料主题",
                 "chunk_id": doc.get("chunk_id"),
                 "item_name": item_name,
                 "score": doc.get("score"),
@@ -171,7 +262,6 @@ class NodeAnswerOutput(NodeBase):
         return ANSWER_PROMPT.format(
             context=context_str,
             history=history_str,
-            item_names="、".join(knowledge_items) if knowledge_items else "无",
             question=state.get("rewritten_query") or state.get("original_query") or "",
         )
 
@@ -207,10 +297,7 @@ class NodeAnswerOutput(NodeBase):
             r"!\[.*?\]\((.*?\.(?:png|jpg|jpeg|gif|webp|bmp|svg))\)"
         )
         for doc in docs:
-            url = (doc.get("url") or "").strip()
-            if url and url not in seen:
-                seen.add(url)
-                images.append(url)
+            # 网页 URL 是来源链接而非图片地址，只从正文抽取 Markdown 图片
             for img_url in md_img_pattern.findall(doc.get("content") or ""):
                 img_url = img_url.strip()
                 if img_url and img_url not in seen:
@@ -240,6 +327,10 @@ class NodeAnswerOutput(NodeBase):
         used_chars = 0
         for idx, doc in enumerate(reranked_docs, start=1):
             meta = [f"[{idx}]"]
+            if doc.get("source") == "web":
+                meta.append("[source=web]")
+                if doc.get("url"):
+                    meta.append(f"[url={doc.get('url')}]")
             file_title = doc.get("file_title")
             title = doc.get("title")
             if file_title:

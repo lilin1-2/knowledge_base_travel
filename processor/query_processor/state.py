@@ -26,14 +26,16 @@ class QueryGraphState(TypedDict):
     answer: str  # 最终生成的答案 (三种情况，拒绝，澄清，回答)
 
     # 辅助信息
-    item_names: List[str]  # 识别出的知识项（内部沿用旧字段名，语义为 6 个规范知识项）
+    item_names: List[str]  # 对齐确认后的资料主题（内部沿用旧字段名）
     rewritten_query: str  # 改写后的问题
     history: list  # 历史对话记录
     is_stream: bool  # 是否流式输出
+    enable_web_search: bool  # 是否开启联网搜索（yes/no 开关，默认 False）
+    local_search_enabled: bool  # a 节点是否确认了本地资料主题，False 时跳过本地检索
 
     # 来源与错误
     sources: list  # 回答引用的本地来源（最多 3 条）
-    knowledge_items: List[str]  # 本轮命中的规范知识项
+    knowledge_items: List[str]  # 本轮命中的资料主题（兼容前端/日志字段名）
     error: str  # 可读错误信息
 
     # 用户归属（用于历史消息按用户隔离）
